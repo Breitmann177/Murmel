@@ -1,118 +1,94 @@
-<p align="center"><img src="assets/murmel.png" width="88" alt=""></p>
+<p align="center"><img src="assets/murmel.png" width="88" alt="Murmel"></p>
 
 <h1 align="center">Murmel</h1>
 
-<p align="center">Taste halten, sprechen, loslassen – der Text landet dort, wo dein Cursor ist.<br>
-Läuft komplett auf deinem Rechner: keine Cloud, kein Konto, kein API-Key.</p>
+Hold a key, speak, and release. Your words appear at the cursor. Speech recognition runs locally, without a cloud account or API key.
 
 <p align="center">
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip"><img src="https://img.shields.io/badge/%E2%86%93%20Windows-0078D4?style=for-the-badge" alt="Download für Windows"></a>
-  &nbsp;
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip"><img src="https://img.shields.io/badge/%E2%86%93%20macOS-6E6E78?style=for-the-badge" alt="Download für macOS"></a>
-  &nbsp;
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz"><img src="https://img.shields.io/badge/%E2%86%93%20Linux-E95420?style=for-the-badge" alt="Download für Linux"></a>
+  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip">Download for Windows</a> ·
+  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip">Download for macOS</a> ·
+  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz">Download for Linux</a>
 </p>
 
-<p align="center"><sub>
-  <b>Windows:</b> entpacken → <code>install.bat</code> doppelklicken &nbsp;·&nbsp;
-  <b>macOS:</b> entpacken → im Terminal <code>bash install-mac.sh</code> &nbsp;·&nbsp;
-  <b>Linux:</b> entpacken → <code>./install.sh</code><br>
-  Beim ersten Start wird das Sprachmodell einmalig geladen (0,5–1,6 GB).
-</sub></p>
+Private releases require a GitHub account with repository access. The first launch downloads the speech model.
 
----
+## Usage
 
-## So benutzt du es
+| Action | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Dictate while holding | Ctrl + Win | Ctrl + Cmd | Ctrl + Super |
+| Hands-free dictation | Double tap | Double tap | Double tap |
+| AI command | Ctrl + Win + Alt | Ctrl + Cmd + Option | Ctrl + Super + Alt |
+| Cancel | Esc | Esc | Esc |
 
-| | Windows | macOS | Linux |
-|---|---|---|---|
-| Diktieren (halten) | Strg + Win | Ctrl + Cmd | Strg + Super |
-| Freihand | 2× tippen | 2× tippen | 2× tippen |
-| Befehl an die KI | Strg + Win + Alt | Ctrl + Cmd + Option | Strg + Super + Alt |
-| Abbrechen | Esc | Esc | Esc |
+Hover over the small control at the bottom of the screen. The recording button starts a longer recording, saved as text. The adjacent arrow selects microphone audio, system audio, or both.
 
-Fahr mit der Maus über die kleine Pille unten am Bildschirm: **●** startet eine längere Aufnahme
-(z. B. eine Vorlesung), die als `.txt` gespeichert wird. Der schmale Pfeil daneben wählt die
-Tonquelle: **Mikrofon**, **Laptop-Ton** oder **beides**.
+## Features
 
-## Was Murmel kann
+- Push-to-talk and hands-free dictation, pauses, and long recordings up to four hours.
+- Live transcription previews with a supported NVIDIA GPU.
+- Recordings saved incrementally.
+- Cleanup of filler words, corrections, spoken line breaks, lists, and punctuation.
+- Custom dictionary, snippets, and application-specific writing styles.
+- Optional local Ollama integration for stronger cleanup and AI commands.
+- History, statistics, light and dark themes, and a screen-off mode for long recordings.
+- Automatic device selection with manual CPU/GPU preferences.
 
-- **Push-to-Talk** und **Freihand** (mit Pause, bis 4 h), Live-Vorschau beim Sprechen (mit NVIDIA-GPU)
-- **Aufnahmen** über die Pille werden schon während der Aufnahme als Datei gespeichert
-- **Bereinigung**: Füllwörter, Selbstkorrekturen („um drei, nein, um vier“), „neue Zeile“, Listen, Fragezeichen
-- **Wörterbuch**, **Snippets** und **Stil pro App** (locker in Chats, formell in Mail/Word, Code im Editor)
-- Optional **Ollama** (lokale KI) für den Stark-Modus und den Befehls-Modus
-- Verlauf, Statistiken, Hell/Dunkel, Bildschirm-aus während langer Aufnahmen (OLED)
+## Installation
 
-## Installation im Detail
+### Windows
 
-<details><summary><b>Windows</b></summary>
+Install 64-bit Python 3.12 and enable its PATH option. Extract the Windows archive and run `install.bat`. It creates a Python environment, installs dependencies, adds a Start menu entry, and launches Murmel. Python is available from [python.org](https://www.python.org/downloads/).
 
-1. **Python 3.12 (64-bit)** von [python.org](https://www.python.org/downloads/) installieren, dabei
-   „Add python.exe to PATH“ anhaken.
-2. `Murmel-Windows.zip` entpacken und **`install.bat`** doppelklicken. Das legt eine eigene
-   Umgebung an, installiert alles, erstellt einen Startmenü-Eintrag und startet Murmel.
+With a compatible NVIDIA GPU, the installer includes CUDA packages and uses `large-v3-turbo`. CPU mode uses `small`. Autostart is available in Settings.
 
-Mit NVIDIA-GPU werden die CUDA-Pakete automatisch mitinstalliert und `large-v3-turbo` auf der
-GPU genutzt, sonst `small` auf der CPU. Autostart lässt sich in den Einstellungen einschalten.
-</details>
+### macOS
 
-<details><summary><b>macOS</b></summary>
-
-1. `Murmel-macOS.zip` entpacken (z. B. in „Downloads“).
-2. Terminal öffnen und eingeben (Ordnerpfad anpassen):
-   ```bash
-   cd ~/Downloads/Murmel
-   bash install-mac.sh
-   ```
-   Das Skript lädt ein passendes Python, installiert alles und legt **Murmel.app** in
-   `~/Applications` an.
-3. **Zwei Erlaubnisse** (einmalig):
-   - **Mikrofon** – macOS fragt beim ersten Diktat selbst.
-   - **Bedienungshilfen** – Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen →
-     „Murmel“ einschalten, dann Murmel neu starten. Nötig für das Tastenkürzel und das Einfügen.
-
-Murmel läuft oben in der Menüleiste (kein Dock-Symbol). Auf Apple-Chips läuft die Erkennung auf
-dem Prozessor (~1–2 s pro Diktat). **Laptop-Ton** aufnehmen geht mit dem kostenlosen
-[BlackHole 2ch](https://existential.audio/blackhole/).
-</details>
-
-<details><summary><b>Linux</b></summary>
-
-Getestet auf Fedora mit GNOME (Wayland). Das Skript kennt auch Ubuntu/Debian, Arch und openSUSE.
+Extract the macOS archive, then run
 
 ```bash
-tar xzf Murmel-Linux.tar.gz && cd Murmel
+cd ~/Downloads/Murmel
+bash install-mac.sh
+```
+
+The installer obtains Python, installs dependencies, and creates `~/Applications/Murmel.app`. Grant microphone permission when prompted. Enable Murmel under System Settings → Privacy & Security → Accessibility, then restart it to enable hotkeys and text insertion.
+
+Murmel runs in the menu bar. Recognition on Apple silicon uses the CPU. System-audio recording requires an audio loopback device such as [BlackHole 2ch](https://existential.audio/blackhole/).
+
+### Linux
+
+Developed and tested on Fedora with GNOME/Wayland. The installer also includes paths for Ubuntu/Debian, Arch, and openSUSE.
+
+```bash
+tar xzf Murmel-Linux.tar.gz
+cd Murmel
 ./install.sh
 ```
 
-Das Skript installiert ein paar Systempakete, legt eine eigene Python-Umgebung an (über `uv`),
-richtet die Tastenrechte ein und trägt Murmel ins App-Menü ein. Danach einmal ab- und wieder
-anmelden.
+The installer adds system dependencies, creates a Python environment using `uv`, configures input permissions, and adds an application-menu entry. Log out and back in afterward.
 
-- Unter Wayland gibt es keine globalen Tasten-Hooks, deshalb liest Murmel die Tastatur über evdev.
-- Eingefügt wird über eine virtuelle Tastatur (uinput): Strg + V, in Terminals Strg + Shift + V.
-- **Rechte:** `install.sh` legt die udev-Regel `/etc/udev/rules.d/70-murmel.rules` an. Damit darf
-  der angemeldete Nutzer Tastaturen lesen und eine virtuelle Tastatur anlegen. Murmel achtet nur
-  auf die eingestellte Tastenkombination und speichert keine Tasten.
-</details>
+Wayland hotkeys use evdev. Text insertion uses a uinput keyboard with Ctrl+V, or Ctrl+Shift+V in terminals. The installer creates `/etc/udev/rules.d/70-murmel.rules`, granting the logged-in user access to keyboard devices and a virtual keyboard.
 
-## Datenschutz
+## Privacy
 
-- Netzwerk nur für den einmaligen Modell-Download (Hugging Face) und zu Ollama auf `localhost`
-- Verlauf, Wörterbuch und Einstellungen bleiben auf deinem Rechner
-  (Windows `%APPDATA%\Murmel`, macOS `~/Library/Application Support/Murmel`, Linux `~/.config/murmel`)
-- Diktate landen nicht im Zwischenablage-Verlauf; die alte Zwischenablage wird wiederhergestellt
-- Das Tastenkürzel reagiert nur auf die eingestellte Kombination und speichert keine Tasten
-- Das Log (`murmel.log`) enthält keine diktierten Texte, nur Zeiten und Längen
+Model downloads use Hugging Face. Optional AI processing uses local Ollama. History, dictionary, and settings stay in the platform's configuration directory.
 
-## Für Entwickler
+| Platform | Directory |
+| --- | --- |
+| Windows | `%APPDATA%\Murmel` |
+| macOS | `~/Library/Application Support/Murmel` |
+| Linux | `~/.config/murmel` |
+
+The application restores the previous clipboard after insertion. Hotkey handling watches the configured combinations. Logs record timing and length metadata rather than dictated text.
+
+## Development
 
 ```bash
 python -m unittest discover tests
 ```
 
-## Lizenz
+The worker crash test requires `MURMEL_SLOW_TESTS=1` and an actual speech model. Platform-specific tests may be skipped on other systems.
 
-MIT – siehe [LICENSE](LICENSE). Schriften (Instrument Serif, Inter – SIL Open Font License) und
-Icons (Lucide – ISC) stehen unter ihren eigenen Lizenzen, siehe `assets/`.
+## License
+
+MIT. See [LICENSE](LICENSE). Instrument Serif and Inter use the SIL Open Font License. Lucide icons use the ISC license. Their notices are included under `assets/`.

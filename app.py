@@ -247,6 +247,8 @@ class Controller(QObject):
         elif key == "language":
             for k, a in self.lang_actions.items():
                 a.setChecked(k == value)
+        elif key == "device":
+            self._switch_engine()
         if key in ("language", "beam_size"):
             self.stt.update_cfg({key: value})       # Worker-Prozess hat eine eigene Kopie
         if self.window and key == "name":
@@ -275,10 +277,36 @@ class Controller(QObject):
             self.window.set_engine(info, gpu)
         log.info("Erkennung jetzt: %s", info)
 
+    def _switch_engine(self):
+        """GPU/CPU von Hand gewechselt: Worker mit der neuen Einstellung neu starten."""
+        if self._gpu_switching or self.state != "idle":
+            QTimer.singleShot(2000, self._switch_engine)     # erst nach der laufenden Aufnahme
+            return
+        self._gpu_switching = True
+        self.ready = False
+        self.engine_text = "wechselt …"
+        self.pill.set_state("loading")
+        if self.window:
+            self.window.set_engine("wechselt …", False)
+
+        def work():
+            try:
+                self.stt.restart()                   # liest cfg["device"] beim Neustart
+                gpu = self.stt.device == "cuda"
+                self.bridge.loaded.emit(f"{self.stt.model_name} · {'GPU' if gpu else 'CPU'}", gpu)
+            except Exception:  # noqa: BLE001
+                log.exception("Wechsel GPU/CPU")
+                self.bridge.load_failed.emit("Modell nicht ladbar")
+            finally:
+                self._gpu_switching = False
+        threading.Thread(target=work, daemon=True, name="engine-switch").start()
+
     def _check_gpu(self):
         """Alle 30 s im Leerlauf: Läuft Murmel auf der CPU, ist die GPU aber wieder da? Dann wechseln."""
         if not self.ready or self.state != "idle" or self.stt.device != "cpu" or self._gpu_switching:
             return
+        if self.cfg.get("device", "auto") == "cpu":
+            return                              # CPU ausdrücklich gewählt -> nicht zurückwechseln
 
         def work():
             self._gpu_switching = True

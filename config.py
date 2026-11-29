@@ -21,6 +21,7 @@ DEFAULTS = {
     "language": "auto",                 # auto (nur DE/EN) | de | en
     "model_gpu": "large-v3-turbo",
     "model_cpu": "small",
+    "device": "auto",                   # auto (GPU wenn da, sonst CPU) | gpu | cpu
     "beam_size": 1,                     # Diktat = kurze Clips -> Tempo vor Breitensuche
     "cleanup": "normal",                # off | normal | strong
     "mic_device": None,                 # None = System-Standard

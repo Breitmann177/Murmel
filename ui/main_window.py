@@ -765,6 +765,12 @@ class MainWindow(QWidget):
         edit.changed.connect(lambda v: self.setting_changed.emit("cleanup", v))
         self._setting_row(g, "Auto-Edit", "Füllwörter, Selbstkorrekturen, „neue Zeile“, Listen. "
                                           "Stark = zusätzlich lokale KI (langsamer).", edit)
+        dev = Segmented([("auto", "Automatisch"), ("gpu", "GPU"), ("cpu", "CPU")], c.get("device", "auto"),
+                        tips={"auto": "Grafikkarte, wenn vorhanden – sonst Prozessor",
+                              "gpu": "Immer die NVIDIA-Grafikkarte (ohne GPU: Prozessor)",
+                              "cpu": "Immer der Prozessor – spart Akku, dafür langsamer"})
+        dev.changed.connect(lambda v: self.setting_changed.emit("device", v))
+        self._setting_row(g, "Rechnen auf", "Wechsel lädt das Modell neu (ein paar Sekunden).", dev)
         self.engine_label = label("", "chip")
         self._setting_row(g, "Erkennung", "", self.engine_label, last=True)
 
@@ -857,9 +863,13 @@ class MainWindow(QWidget):
         self.engine_label.setText(text)
         h = getattr(self, "_hints", {}).get("Erkennung")
         if h:
-            h.setText("Läuft auf der Grafikkarte – schnell." if gpu else
-                      "Läuft auf dem Prozessor. Schneller geht es mit einer aktiven NVIDIA-GPU "
-                      "(ASUS: GPU-Modus „Standard“ in Armoury Crate bzw. G-Helper).")
+            if gpu:
+                h.setText("Läuft auf der Grafikkarte – schnell.")
+            elif self.cfg.get("device") == "cpu":
+                h.setText("Läuft auf dem Prozessor (so eingestellt).")
+            else:
+                h.setText("Läuft auf dem Prozessor. Schneller geht es mit einer aktiven NVIDIA-GPU "
+                          "(ASUS: GPU-Modus „Standard“ in Armoury Crate bzw. G-Helper).")
 
     def _tick_level(self):
         import math

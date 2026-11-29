@@ -48,6 +48,39 @@ SOURCES = (("mic", "Mikrofon"), ("system", "Laptop-Ton"), ("both", "Beides"))
 GLYPHS = {"settings": "\uE713", "record": "\uE7C8"}
 
 
+class _XInputShape:
+    """Klick-Bereich unter X11/XWayland NUR für die Maus setzen (XShape "Input").
+
+    setMask() schneidet auch das Bild zu – unter GNOME/XWayland sah man dann harte Kanten:
+    abgeschnittene Text-Blase, eckige Schatten-Streifen. Das Bild braucht keine Maske (das
+    Fenster ist ja durchsichtig), nur die Klicks sollen außerhalb der Pille durchgehen."""
+
+    class _Rect(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short),
+                    ("width", ctypes.c_ushort), ("height", ctypes.c_ushort)]
+
+    def __init__(self):
+        import ctypes.util
+        x11 = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        self.xext = ctypes.CDLL(ctypes.util.find_library("Xext") or "libXext.so.6")
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XFlush.argtypes = [ctypes.c_void_p]
+        self.xext.XShapeCombineRectangles.argtypes = [
+            ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        self.x11 = x11
+        self.dpy = x11.XOpenDisplay(None)
+        if not self.dpy:
+            raise OSError("XOpenDisplay")
+
+    def set(self, wid, rects):
+        arr = (self._Rect * max(1, len(rects)))(*[self._Rect(*r) for r in rects])
+        # ShapeInput = 2, ShapeSet = 0, Unsorted = 0
+        self.xext.XShapeCombineRectangles(self.dpy, wid, 2, 0, 0, arr, len(rects), 0, 0)
+        self.x11.XFlush(self.dpy)
+
+
 class Pill(QWidget):
     cancel_clicked = Signal()
     pause_clicked = Signal()
@@ -58,8 +91,15 @@ class Pill(QWidget):
     copy_last = Signal()
 
     def __init__(self, level_source=None):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
-                         | Qt.WindowDoesNotAcceptFocus)
+        flags = Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus
+        # Linux/X11 (auch XWayland unter GNOME): am Fenstermanager vorbei (override-redirect).
+        # Sonst behandelt Mutter die Pille als "Utility"-Fenster: setzt sie selbst irgendwo hin
+        # (nicht mittig), stapelt sie beim Klick in andere Fenster um und liefert Enter/Leave
+        # unzuverlässig. Override-redirect = exakte Position, immer ganz oben, nie Fokus.
+        self._x11 = QGuiApplication.platformName() == "xcb"
+        if self._x11:
+            flags |= Qt.X11BypassWindowManagerHint
+        super().__init__(None, flags)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setMouseTracking(True)
@@ -98,6 +138,12 @@ class Pill(QWidget):
         self._mini_timer = QTimer(self, singleShot=True)
         self._mini_timer.setInterval(3000)
         self._mini_timer.timeout.connect(self._go_mini)
+        # Letzte Mausbewegung ÜBER der Pille. Leave-Events gehen unter XWayland gern verloren –
+        # "Maus seit X s nicht mehr auf der Pille bewegt" ist das zuverlässigere Signal.
+        self._last_move = 0.0
+        self._idle_check = QTimer(self)
+        self._idle_check.setInterval(500)
+        self._idle_check.timeout.connect(self._check_stale_hover)
 
         self._hover_slot = None
         self.rec_source = "mic"
@@ -115,8 +161,17 @@ class Pill(QWidget):
         self.glyphs = self.icon_family in QFontDatabase.families()
         # X11/XWayland: durchsichtige Pixel fangen trotzdem Klicks -> Fenster auf die Pille zuschneiden
         self._use_mask = sys.platform != "win32"
+        self._xshape = None
+        if self._x11:
+            try:
+                self._xshape = _XInputShape()
+            except Exception:  # noqa: BLE001  (kein libXext -> klassische Maske)
+                self._xshape = None
 
         self.place()
+        scr = QGuiApplication.primaryScreen()
+        scr.availableGeometryChanged.connect(lambda _g: self.place())
+        QGuiApplication.instance().primaryScreenChanged.connect(lambda s: self.place(s))
 
     def set_theme(self, t: dict):
         """Aufgeklappte Pille folgt dem App-Theme (hell = weiß wie bei NoTime)."""
@@ -163,10 +218,61 @@ class Pill(QWidget):
         if not self._use_mask:
             return
         r = self.pill_rect().adjusted(-26, -14, 26, 10).toAlignedRect()
-        region = QRegion(r)
+        rects = [r]
         if self._bubble_a > 0 or self._bubble_target > 0:     # Live-Text-Blase über der Pille
-            region = region.united(QRegion(16, 0, WIN_W - 32, max(0, r.top())))
+            b = self._bubble_rect(self.pill_rect())
+            if b is not None:
+                rects.append(b.adjusted(-6, -6, 6, 8).toAlignedRect())
+        if self._picker:                                        # Tonquellen-Auswahl über der Pille
+            rects.append(self._picker_box().adjusted(-8, -8, 8, 8).toAlignedRect())
+        if self._xshape is not None:
+            if not self.isVisible():
+                return                                          # showEvent setzt sie gleich
+            dpr = self.devicePixelRatioF()
+            try:
+                self._xshape.set(int(self.winId()),
+                                 [(int(q.x() * dpr), int(q.y() * dpr),
+                                   int(math.ceil(q.width() * dpr)), int(math.ceil(q.height() * dpr)))
+                                  for q in rects])
+                return
+            except Exception:  # noqa: BLE001
+                self._xshape = None
+        region = QRegion()
+        for q in rects:
+            region = region.united(QRegion(q))
         self.setMask(region)
+
+    def _bubble_font(self):
+        f = QFont("Inter", 11)
+        f.setStyleStrategy(QFont.StyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias))
+        return f
+
+    def _bubble_rect(self, r):
+        """Wo die Live-Text-Blase sitzt (ohne Einblend-Versatz). None = keine Blase."""
+        if not self._bubble_text:
+            return None
+        fm = QFontMetricsF(self._bubble_font())
+        padx, pady = 16, 10
+        max_text_w = WIN_W - 40 - 2 * padx
+        full = fm.boundingRect(QRectF(0, 0, max_text_w, 10000), Qt.TextWordWrap, self._bubble_text)
+        tw = min(max_text_w, full.width() + 2)
+        th = min(full.height(), fm.lineSpacing() * 3)
+        return QRectF((WIN_W - tw - 2 * padx) / 2, r.top() - 10 - th - 2 * pady, tw + 2 * padx, th + 2 * pady)
+
+    def _picker_box(self):
+        r = self.pill_rect()
+        row_h, pad, w = 30, 6, 136
+        h = len(SOURCES) * row_h + 2 * pad
+        x = max(4.0, r.center().x() + SLOTS["record"] - 22)
+        return QRectF(x, r.top() - 8 - h, w, h)
+
+    def _set_picker(self, on):
+        if self._picker != on:
+            self._picker = on
+            if not on:
+                self._picker_hover = None
+            self._update_mask()
+        self.update()
 
     pillW = Property(float, _get_w, _set_w)
     pillH = Property(float, _get_h, _set_h)
@@ -174,6 +280,7 @@ class Pill(QWidget):
     # ------------------------------------------------------------ Fenster
     def showEvent(self, e):
         super().showEvent(e)
+        self.place()                                # nach dem Anzeigen nochmal exakt mittig setzen
         self._update_mask()
         if sys.platform == "darwin":                # macOS: auf allen Spaces + über Vollbild-Apps
             import mac_util
@@ -190,6 +297,8 @@ class Pill(QWidget):
         scr = screen or QGuiApplication.primaryScreen()
         g = scr.availableGeometry()                 # ohne Taskleiste
         self.move(g.x() + (g.width() - WIN_W) // 2, g.y() + g.height() - WIN_H)
+        if self._x11 and self.isVisible():
+            self.raise_()                           # override-redirect: selbst oben halten
 
     def pill_rect(self):
         x = (WIN_W - self._w) / 2
@@ -201,6 +310,8 @@ class Pill(QWidget):
         self.state = state
         self.message = message
         self._back.stop()
+        if state != "idle" and self._picker:
+            self._set_picker(False)
         if state in ("recording", "handsfree", "command"):
             self._rec_t0 = time.monotonic() if state == "recording" or not self._rec_t0 else self._rec_t0
         if state not in ("handsfree",):
@@ -218,6 +329,12 @@ class Pill(QWidget):
         if state == "error" and message:
             w = max(160, min(300, 56 + len(message) * 7))
         self._animate_to(w, h, bounce=state in ("recording", "handsfree", "command", "hover"))
+        if self._x11 and self.isVisible():
+            self.raise_()
+        if state == "idle" and self._hovered:
+            self._idle_check.start()
+        elif state != "handsfree":
+            self._idle_check.stop()
         if hold_ms:
             self._back.start(hold_ms)
         self._ensure_timer()
@@ -244,7 +361,8 @@ class Pill(QWidget):
         if text:
             self._bubble_text = text
         self._bubble_target = 1.0 if text else 0.0
-        self._update_mask()
+        self._update_mask()                          # Blase wächst mit dem Text -> Klickbereich mit
+        self.update()
         self._ensure_timer()
 
     def set_progress(self, p):
@@ -299,13 +417,33 @@ class Pill(QWidget):
 
     # -------------------------------------------------------------- Maus
     def _go_mini(self):
-        if self.state == "handsfree" and not self._hovered:
-            self._mini = True
-            self._animate_to(*SIZES["mini"])
-            self._ensure_timer()
+        if self.state != "handsfree" or self._mini:
+            return
+        # Maus noch drauf UND gerade bewegt -> groß lassen, später nochmal prüfen
+        if self._hovered and time.monotonic() - self._last_move < 2.5:
+            self._mini_timer.start()
+            return
+        self._hovered = False
+        self._hover_slot = None
+        self._mini = True
+        self._animate_to(*SIZES["mini"])
+        self._ensure_timer()
+
+    def _check_stale_hover(self):
+        """Fallback, falls das Leave-Event fehlt: aufgeklappte Pille ohne Mausbewegung schließen."""
+        if self.state != "idle" or not self._hovered:
+            self._idle_check.stop()
+            return
+        if self._picker:
+            limit = 6.0                      # Auswahl offen: etwas mehr Zeit zum Lesen
+        else:
+            limit = 4.0
+        if time.monotonic() - self._last_move > limit:
+            self._collapse()
 
     def enterEvent(self, e):
         self._leave.stop()
+        self._last_move = time.monotonic()
         if self.state == "handsfree":
             self._mini_timer.stop()
             self._hovered = True
@@ -319,14 +457,24 @@ class Pill(QWidget):
             if self.state == "idle":
                 self.set_state("idle")
 
+    def _wake_hover(self):
+        """Maus bewegt sich auf der Pille, obwohl sie (per Fallback) zugeklappt wurde."""
+        if self.state == "handsfree" and self._mini:
+            self.enterEvent(None)
+        elif self.state == "idle" and not self._hovered:
+            self.enterEvent(None)
+
     def leaveEvent(self, e):
         self._leave.start()
 
     def _collapse(self):
+        self._leave.stop()
+        self._idle_check.stop()
         self._hovered = False
         self._hover_slot = None
-        self._picker = False
-        if self.state == "handsfree":
+        self._set_picker(False)
+        self.unsetCursor()
+        if self.state == "handsfree" and not self._mini:
             self._mini_timer.start()
         if self.state == "idle":
             self.set_state("idle")
@@ -348,6 +496,10 @@ class Pill(QWidget):
         return None
 
     def mouseMoveEvent(self, e):
+        self._last_move = time.monotonic()
+        self._wake_hover()
+        if self.state == "handsfree":
+            self._hovered = True
         if self._picker:
             ph = self._picker_row_at(e.position().x(), e.position().y())
             if ph != self._picker_hover:
@@ -364,6 +516,7 @@ class Pill(QWidget):
 
     def mousePressEvent(self, e):
         x, y = e.position().x(), e.position().y()
+        self._last_move = time.monotonic()
         if self.state == "handsfree":
             r = self.pill_rect()
             if r.width() < 200:                    # Mini-Pille: erst aufklappen lassen, nichts auslösen
@@ -378,7 +531,7 @@ class Pill(QWidget):
         was_open = self._picker
         if self._picker:
             key = self._picker_row_at(x, y)
-            self._picker = False
+            self._set_picker(False)
             if key:
                 self.rec_source = key
                 self.source_changed.emit(key)
@@ -386,12 +539,18 @@ class Pill(QWidget):
                 return
         s = self._slot_at(x, y)
         if s == "src":
-            self._picker = not was_open        # zweiter Klick klappt wieder zu
-            self.update()
+            self._set_picker(not was_open)     # zweiter Klick klappt wieder zu
             return
+        if s in ("settings", "logo"):
+            self._collapse()                   # Fenster geht auf -> Menü wieder zuklappen
         if s == "settings":
             self.open_window.emit("settings")
         elif s == "record":
+            # Menü sofort zu: die Aufnahme-Pille klappt danach von selbst auf Mini zusammen
+            self._hovered = False
+            self._hover_slot = None
+            self._last_move = 0.0
+            self.unsetCursor()
             self.start_handsfree.emit()
         elif s == "logo":
             self.open_window.emit("home")
@@ -482,15 +641,11 @@ class Pill(QWidget):
             return
         if self.state == "handsfree" and r.width() < 140:      # Mini-Modus: dezent, keine Blase
             return
-        f = QFont("Inter", 11)
-        f.setStyleStrategy(QFont.StyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias))
+        f = self._bubble_font()
         fm = QFontMetricsF(f)
         padx, pady = 16, 10
-        max_text_w = WIN_W - 40 - 2 * padx
-        full = fm.boundingRect(QRectF(0, 0, max_text_w, 10000), Qt.TextWordWrap, self._bubble_text)
-        tw = min(max_text_w, full.width() + 2)
-        th = min(full.height(), fm.lineSpacing() * 3)
-        rect = QRectF((WIN_W - tw - 2 * padx) / 2, r.top() - 10 - th - 2 * pady, tw + 2 * padx, th + 2 * pady)
+        full = fm.boundingRect(QRectF(0, 0, WIN_W - 40 - 2 * padx, 10000), Qt.TextWordWrap, self._bubble_text)
+        rect = self._bubble_rect(r)
         rect.translate(0, (1 - a) * 6)                       # beim Einblenden leicht nach oben gleiten
         p.setPen(Qt.NoPen)
         for i in range(5, 0, -1):
@@ -576,9 +731,7 @@ class Pill(QWidget):
         """Mini-Auswahl über dem Aufnahme-Knopf: Mikrofon / Laptop-Ton / Beides."""
         c = self.colors
         row_h, pad, w = 30, 6, 136
-        h = len(SOURCES) * row_h + 2 * pad
-        x = max(4.0, r.center().x() + SLOTS["record"] - 22)
-        box = QRectF(x, r.top() - 8 - h, w, h)
+        box = self._picker_box()
         p.setPen(Qt.NoPen)
         for i in range(5, 0, -1):
             p.setBrush(QColor(0, 0, 0, 9))

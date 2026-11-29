@@ -89,8 +89,12 @@ class STT:
         import ctranslate2
 
         attempts = []
-        if ctranslate2.get_cuda_device_count() > 0:
-            attempts.append((self.cfg["model_gpu"], "cuda", "float16"))
+        want = self.cfg.get("device", "auto")       # auto | gpu | cpu (Einstellungen)
+        if want != "cpu":
+            if ctranslate2.get_cuda_device_count() > 0:
+                attempts.append((self.cfg["model_gpu"], "cuda", "float16"))
+            elif want == "gpu":
+                log.warning("GPU gewünscht, aber keine CUDA-GPU gefunden – nehme die CPU")
         attempts.append((self.cfg["model_cpu"], "cpu", "int8"))
 
         last_err = None
