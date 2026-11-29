@@ -4,11 +4,9 @@
 
 Hold a key, speak, and release. Your words appear at the cursor. Speech recognition runs locally, without a cloud account or API key.
 
-<p align="center">
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip">Download for Windows</a> ·
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip">Download for macOS</a> ·
-  <a href="https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz">Download for Linux</a>
-</p>
+## Downloads
+
+[![Download for Linux](https://img.shields.io/badge/Download_for_Linux-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz) [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip) [![Download for macOS](https://img.shields.io/badge/Download_for_macOS-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip)
 
 Private releases require a GitHub account with repository access. The first launch downloads the speech model.
 
