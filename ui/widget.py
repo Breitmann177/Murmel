@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QWidget
 
 import osapi
 import theme
+from i18n import N_, _
 
 WIN_W, WIN_H = 520, 196         # festes (unsichtbares) Fenster: Pille unten, Text-Blase darüber
 BOTTOM_GAP = 12                 # Abstand der Pille zur Taskleiste
@@ -44,7 +45,7 @@ SIZES = {                        # (Breite, Höhe) der Pille je Zustand
 # Knöpfe im aufgeklappten Zustand: Abstand von der Mitte (wie bei NoTime)
 SLOTS = {"src": -40, "record": -58, "logo": 0, "settings": 56}   # "src" = dünner Pfeil: Tonquelle
 SLOT_R = {"src": 6}                                                # Trefferradius (Standard 17)
-SOURCES = (("mic", "Mikrofon"), ("system", "Laptop-Ton"), ("both", "Beides"))
+SOURCES = (("mic", N_("Mikrofon")), ("system", N_("Laptop-Ton")), ("both", N_("Beides")))
 GLYPHS = {"settings": "\uE713", "record": "\uE7C8"}
 
 
@@ -610,7 +611,7 @@ class Pill(QWidget):
             self._paint_mini(p, r)
         elif self.state in ("recording", "handsfree"):
             if self.paused:
-                self._text(p, r.adjusted(24, 0, -24, 0), "Pausiert", 10, QColor(255, 255, 255, 170))
+                self._text(p, r.adjusted(24, 0, -24, 0), _("Pausiert"), 10, QColor(255, 255, 255, 170))
             else:
                 self._paint_bars(p, r)
             if self.state == "handsfree" and r.width() > 200:
@@ -764,7 +765,7 @@ class Pill(QWidget):
             tc = QColor(c["pill_fg"])
             tc.setAlpha(240 if key == self.rec_source else 170)
             p.setPen(tc)
-            p.drawText(row.adjusted(28, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, text)
+            p.drawText(row.adjusted(28, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, _(text))
 
     def _text(self, p, r, s, size, color):
         f = QFont(theme.SANS, size)

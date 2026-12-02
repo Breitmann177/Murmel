@@ -4,6 +4,8 @@ Der Rest von Murmel (app.py, UI) benutzt nur diese Namen und weiß nicht, worauf
 """
 import sys
 
+from i18n import N_, _
+
 IS_WINDOWS = sys.platform == "win32"
 IS_MAC = sys.platform == "darwin"
 
@@ -22,9 +24,9 @@ if IS_WINDOWS:
     def init(app):
         pass
 
-    KEY_NAMES = {"ctrl": "Strg", "win": "Win", "alt": "Alt", "shift": "Shift", "rctrl": "Rechte Strg"}
-    SYSTEM_DEFAULT_MIC = "Windows-Standard"
-    AUTOSTART_LABEL = "Mit Windows starten"
+    KEY_NAMES = {"ctrl": N_("Strg"), "win": "Win", "alt": "Alt", "shift": "Shift", "rctrl": N_("Rechte Strg")}
+    _SYSTEM_DEFAULT_MIC = N_("Windows-Standard")
+    _AUTOSTART_LABEL = N_("Mit Windows starten")
 elif IS_MAC:
     import mac_inject as inject  # noqa: F401
     from mac_hotkeys import PushToTalkHook  # noqa: F401
@@ -36,9 +38,9 @@ elif IS_MAC:
         mac_util.init(app)
 
     # Auf dem Mac ist "win" die Cmd-Taste: Standard-Kürzel = Ctrl + Cmd
-    KEY_NAMES = {"ctrl": "Ctrl", "win": "Cmd", "alt": "Option", "shift": "Shift", "rctrl": "Rechte Ctrl"}
-    SYSTEM_DEFAULT_MIC = "Systemstandard"
-    AUTOSTART_LABEL = "Bei der Anmeldung starten"
+    KEY_NAMES = {"ctrl": "Ctrl", "win": "Cmd", "alt": "Option", "shift": "Shift", "rctrl": N_("Rechte Ctrl")}
+    _SYSTEM_DEFAULT_MIC = N_("Systemstandard")
+    _AUTOSTART_LABEL = N_("Bei der Anmeldung starten")
 else:
     import lin_inject as inject  # noqa: F401
     from lin_hotkeys import PushToTalkHook  # noqa: F401
@@ -48,18 +50,31 @@ else:
     def init(app):
         inject.init()
 
-    KEY_NAMES = {"ctrl": "Strg", "win": "Super", "alt": "Alt", "shift": "Shift", "rctrl": "Rechte Strg"}
-    SYSTEM_DEFAULT_MIC = "Systemstandard"
-    AUTOSTART_LABEL = "Beim Anmelden starten"
+    KEY_NAMES = {"ctrl": N_("Strg"), "win": "Super", "alt": "Alt", "shift": "Shift", "rctrl": N_("Rechte Strg")}
+    _SYSTEM_DEFAULT_MIC = N_("Systemstandard")
+    _AUTOSTART_LABEL = N_("Beim Anmelden starten")
 
 WIN_KEY = KEY_NAMES["win"]
 if IS_MAC:
-    HOOK_FAILED = "Bedienungshilfen für Murmel erlauben"      # Systemeinstellungen → Datenschutz
+    _HOOK_FAILED = N_("Bedienungshilfen für Murmel erlauben")      # Systemeinstellungen → Datenschutz
 elif IS_WINDOWS:
-    HOOK_FAILED = "Tastatur-Hook fehlgeschlagen"
+    _HOOK_FAILED = N_("Tastatur-Hook fehlgeschlagen")
 else:
-    HOOK_FAILED = "Keine Tastaturrechte (install.sh)"
+    _HOOK_FAILED = N_("Keine Tastaturrechte (install.sh)")
+
+
+# Texts are looked up when shown, so a language change applies without restarting Murmel.
+def system_default_mic():
+    return _(_SYSTEM_DEFAULT_MIC)
+
+
+def autostart_label():
+    return _(_AUTOSTART_LABEL)
+
+
+def hook_failed():
+    return _(_HOOK_FAILED)
 
 
 def combo_text(keys):
-    return " + ".join(KEY_NAMES[k] for k in keys)
+    return " + ".join(_(KEY_NAMES[k]) for k in keys)

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QGraphicsOpacityEffect, QHBoxL
 
 import osapi
 import theme
+from i18n import _
 
 
 def _label(text, obj=None, wrap=True, center=True):
@@ -27,7 +28,7 @@ class Onboarding(QWidget):
         super().__init__()
         self.ctl = ctl
         self.setObjectName("root")
-        self.setWindowTitle("Willkommen bei Murmel")
+        self.setWindowTitle(_("Willkommen bei Murmel"))
         self.setFixedSize(620, 560)
         t = theme.tokens(ctl.cfg.get("theme", "system"))
         self.t = t
@@ -42,7 +43,7 @@ class Onboarding(QWidget):
         self.dots = []
         dots = QHBoxLayout()
         dots.setSpacing(8)
-        for _ in range(5):
+        for _step in range(5):
             d = QFrame()
             d.setObjectName("dot")
             d.setFixedSize(8, 8)
@@ -50,10 +51,10 @@ class Onboarding(QWidget):
             self.dots.append(d)
         bottom.addLayout(dots)
         bottom.addStretch()
-        self.back = QPushButton("Zurück")
+        self.back = QPushButton(_("Zurück"))
         self.back.setObjectName("ghost")
         self.back.clicked.connect(lambda: self.go(self.stack.currentIndex() - 1))
-        self.next = QPushButton("Weiter")
+        self.next = QPushButton(_("Weiter"))
         self.next.setObjectName("primary")
         self.next.clicked.connect(self._next)
         for b in (self.back, self.next):
@@ -83,19 +84,20 @@ class Onboarding(QWidget):
         logo.setPixmap(self._logo(72))
         l.addWidget(logo)
         l.addSpacing(8)
-        l.addWidget(_label("Willkommen bei Murmel", "h1"))
-        l.addWidget(_label("Diktieren in jeder App – Taste halten, sprechen, loslassen. "
-                           "Alles läuft lokal auf deinem Laptop, nichts geht ins Internet.", "sub"))
+        l.addWidget(_label(_("Willkommen bei Murmel"), "h1"))
+        l.addWidget(_label(_("Diktieren in jeder App – Taste halten, sprechen, loslassen. Die Spracherkennung läuft "
+                             "lokal auf deinem Rechner; nur das Sprachmodell wird beim ersten Start einmal "
+                             "heruntergeladen."), "sub"))
         l.addStretch()
         return w
 
     def _mic(self):
         w, l = self._page()
-        l.addWidget(_label("Mikrofon testen", "h1"))
-        l.addWidget(_label("Sag etwas – der Balken sollte sich bewegen.", "sub"))
+        l.addWidget(_label(_("Mikrofon testen"), "h1"))
+        l.addWidget(_label(_("Sag etwas – der Balken sollte sich bewegen."), "sub"))
         l.addSpacing(16)
         self.mic_combo = QComboBox()
-        self.mic_combo.addItem(osapi.SYSTEM_DEFAULT_MIC, None)
+        self.mic_combo.addItem(osapi.system_default_mic(), None)
         for name in self.ctl.list_mics():
             self.mic_combo.addItem(name, name)
         self.mic_combo.setCurrentIndex(max(0, self.mic_combo.findData(self.ctl.cfg.get("mic_device"))))
@@ -114,7 +116,7 @@ class Onboarding(QWidget):
 
     def _model(self):
         w, l = self._page()
-        l.addWidget(_label("Sprachmodell", "h1"))
+        l.addWidget(_label(_("Sprachmodell"), "h1"))
         self.model_text = _label("", "sub")
         l.addWidget(self.model_text)
         l.addSpacing(14)
@@ -130,13 +132,13 @@ class Onboarding(QWidget):
 
     def _try(self):
         w, l = self._page()
-        l.addWidget(_label("Probier's aus", "h1"))
-        l.addWidget(_label(f"Klick ins Feld, halte {osapi.combo_text(self.ctl.cfg['hotkey'])} und sag zum Beispiel: "
-                           "„Hallo Murmel, das ist mein erstes Diktat.“", "sub"))
+        l.addWidget(_label(_("Probier's aus"), "h1"))
+        l.addWidget(_label(_("Klick ins Feld, halte {keys} und sag zum Beispiel: „Hallo Murmel, das ist mein "
+                             "erstes Diktat.“").format(keys=osapi.combo_text(self.ctl.cfg['hotkey'])), "sub"))
         l.addSpacing(10)
         self.try_box = QPlainTextEdit()
         self.try_box.setFixedHeight(110)
-        self.try_box.setPlaceholderText("Hier landet dein Text …")
+        self.try_box.setPlaceholderText(_("Hier landet dein Text …"))
         self.try_box.textChanged.connect(self._tried)
         l.addWidget(self.try_box)
         self.try_ok = _label("", "muted")
@@ -150,10 +152,10 @@ class Onboarding(QWidget):
         logo.setAlignment(Qt.AlignHCenter)
         logo.setPixmap(self._logo(56))
         l.addWidget(logo)
-        l.addWidget(_label("Fertig!", "h1"))
-        l.addWidget(_label("Die kleine Pille unten wartet auf dich. Fahr mit der Maus drüber für Optionen, "
-                           f"zweimal {osapi.combo_text(self.ctl.cfg['hotkey'])} tippen startet den Freihand-Modus. Murmel läuft im Tray weiter.",
-                           "sub"))
+        l.addWidget(_label(_("Fertig!"), "h1"))
+        l.addWidget(_label(_("Die kleine Pille unten wartet auf dich. Fahr mit der Maus drüber für Optionen, "
+                             "zweimal {keys} tippen startet den Freihand-Modus. Murmel läuft im Tray weiter.")
+                           .format(keys=osapi.combo_text(self.ctl.cfg['hotkey'])), "sub"))
         l.addStretch()
         return w
 
@@ -170,7 +172,7 @@ class Onboarding(QWidget):
 
     def _tried(self):
         if self.try_box.toPlainText().strip():
-            self.try_ok.setText("✓ Perfekt – genau so funktioniert's überall.")
+            self.try_ok.setText(_("✓ Perfekt – genau so funktioniert's überall."))
 
     def go(self, i):
         i = max(0, min(4, i))
@@ -187,7 +189,7 @@ class Onboarding(QWidget):
         a.start()
         self._anim = a
         self.back.setVisible(i > 0)
-        self.next.setText("Los geht's" if i == 4 else "Weiter")
+        self.next.setText(_("Los geht's") if i == 4 else _("Weiter"))
         for k, d in enumerate(self.dots):
             d.setStyleSheet(f"background: {self.t['accent'] if k == i else self.t['line']};")
         if i in (1, 2):
@@ -215,11 +217,11 @@ class Onboarding(QWidget):
             if self.ctl.ready:
                 self.model_bar.setRange(0, 1)
                 self.model_bar.setValue(1)
-                self.model_text.setText(f"Bereit: {self.ctl.engine_text}")
+                self.model_text.setText(_("Bereit: {engine}").format(engine=self.ctl.engine_text))
                 self.model_hint.setText("" if self.ctl.engine_gpu else
-                                        "Läuft auf dem Prozessor (~2 s pro Diktat). Mit der Grafikkarte "
-                                        "wird's deutlich schneller.")
+                                        _("Läuft auf dem Prozessor (~2 s pro Diktat). Mit der Grafikkarte "
+                                          "wird's deutlich schneller."))
             else:
                 self.model_bar.setRange(0, 0)          # unbestimmter Fortschritt
-                self.model_text.setText("Wird geladen … beim allerersten Mal auch heruntergeladen.")
+                self.model_text.setText(_("Wird geladen … beim allerersten Mal auch heruntergeladen."))
                 self.model_hint.setText("")

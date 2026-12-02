@@ -15,9 +15,11 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QComboBox, QFrame,
                                QPushButton, QScrollArea, QSizePolicy, QStackedWidget, QToolButton,
                                QVBoxLayout, QWidget)
 
+import i18n
 import osapi
 import storage
 import theme
+from i18n import N_, _
 
 APP_NAMES = {"winword": "Word", "excel": "Excel", "powerpnt": "PowerPoint", "outlook": "Outlook",
              "olk": "Outlook", "chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "code": "VS Code",
@@ -28,10 +30,17 @@ APP_NAMES = {"winword": "Word", "excel": "Excel", "powerpnt": "PowerPoint", "out
 
 def pretty_app(exe: str) -> str:
     base = exe.lower().removesuffix(".exe")
+    if base == "aufnahme":                  # recordings via ● are stored with this app name
+        return _("Aufnahme")
     return APP_NAMES.get(base, base[:1].upper() + base[1:])
 
 
-HOTKEYS = {osapi.combo_text(k): k for k in (["ctrl", "win"], ["ctrl", "alt"], ["ctrl", "shift"], ["rctrl"])}
+HOTKEY_CHOICES = (["ctrl", "win"], ["ctrl", "alt"], ["ctrl", "shift"], ["rctrl"])
+
+
+def hotkeys():
+    """Display text -> key list, built when needed (key names depend on the interface language)."""
+    return {osapi.combo_text(k): k for k in HOTKEY_CHOICES}
 
 
 # ====================================================================== Bausteine
@@ -136,7 +145,7 @@ class StatCard(QFrame):
         self._fmt = str
         self._anim.valueChanged.connect(lambda v: self.num.setText(self._fmt(v)))
 
-    def count_to(self, value, fmt=lambda v: f"{int(round(v)):,}".replace(",", ".")):
+    def count_to(self, value, fmt=lambda v: i18n.number(int(round(v)))):
         self._fmt = fmt
         self._anim.stop()
         self._anim.setStartValue(0.0)
@@ -233,10 +242,10 @@ class MainWindow(QWidget):
         lay.addLayout(top)
         lay.addSpacing(26)
         self.nav = {}
-        for key, text, ic in (("home", "Home", "house"), ("history", "Verlauf", "history"),
-                              ("dictionary", "Wörterbuch", "book-a"), ("snippets", "Snippets", "scissors"),
-                              ("styles", "Stile", "palette"), ("settings", "Einstellungen", "settings")):
-            b = QPushButton("  " + text)
+        for key, text, ic in (("home", N_("Home"), "house"), ("history", N_("Verlauf"), "history"),
+                              ("dictionary", N_("Wörterbuch"), "book-a"), ("snippets", N_("Snippets"), "scissors"),
+                              ("styles", N_("Stile"), "palette"), ("settings", N_("Einstellungen"), "settings")):
+            b = QPushButton("  " + _(text))
             b.setObjectName("nav")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
@@ -312,15 +321,15 @@ class MainWindow(QWidget):
         lay.addSpacing(32)
         row = QHBoxLayout()
         row.setSpacing(16)
-        self.st_today = StatCard("Wörter heute")
-        self.st_wpm = StatCard("Wörter pro Minute")
-        self.st_saved = StatCard("Gesparte Zeit")
+        self.st_today = StatCard(_("Wörter heute"))
+        self.st_wpm = StatCard(_("Wörter pro Minute"))
+        self.st_saved = StatCard(_("Gesparte Zeit"))
         for c in (self.st_today, self.st_wpm, self.st_saved):
             row.addWidget(c)
         lay.addLayout(row)
         lay.addSpacing(28)
 
-        lay.addWidget(label("ZULETZT", "section"))
+        lay.addWidget(label(_("Zuletzt").upper(), "section"))
         lay.addSpacing(10)
         self.recent_box = QVBoxLayout()
         self.recent_box.setSpacing(0)
@@ -333,16 +342,24 @@ class MainWindow(QWidget):
 
     def _refresh_home(self):
         h = datetime.now().hour
-        part = "Guten Morgen" if h < 11 else "Hallo" if h < 17 else "Guten Abend"
+        part = _("Guten Morgen") if h < 11 else _("Hallo") if h < 17 else _("Guten Abend")
         name = self.cfg.get("name") or ""
-        self.greet.setText(f"{part}, {name}" if name else part)
+        self.greet.setText(_("{greeting}, {name}").format(greeting=part, name=name) if name else part)
         s = storage.stats()
         self.st_today.count_to(s["today"])
-        self.st_today.sub.setText(f"{s['week']:,} diese Woche".replace(",", "."))
+        self.st_today.sub.setText(_("{count} diese Woche").format(count=i18n.number(s["week"])))
         self.st_wpm.count_to(s["wpm"])
-        self.st_wpm.sub.setText("beim Sprechen")
-        self.st_saved.count_to(s["saved_min"], lambda v: f"{int(v * 60)} s" if v < 1 else f"{int(v)} min" if v < 120 else f"{v / 60:.1f} h")
-        self.st_saved.sub.setText(f"Streak: {s['streak']} {'Tag' if s['streak'] == 1 else 'Tage'}")
+        self.st_wpm.sub.setText(_("beim Sprechen"))
+
+        def saved(v):
+            if v < 1:
+                return _("{n} s").format(n=int(v * 60))
+            if v < 120:
+                return _("{n} min").format(n=int(v))
+            return _("{n} h").format(n=i18n.number(v / 60, 1))
+        self.st_saved.count_to(s["saved_min"], saved)
+        streak = _("Streak: {n} Tag") if s["streak"] == 1 else _("Streak: {n} Tage")
+        self.st_saved.sub.setText(streak.format(n=s["streak"]))
         self._fill_rows(self.recent_box, storage.history(limit=5), compact=True)
 
     def _fill_rows(self, box, rows, compact=False, open_=False):
@@ -351,7 +368,7 @@ class MainWindow(QWidget):
             if it.widget():
                 it.widget().deleteLater()
         if not rows:
-            e = label("Noch nichts diktiert.", "muted")
+            e = label(_("Noch nichts diktiert."), "muted")
             e.setContentsMargins(0, 14, 0, 14)
             box.addWidget(e)
             return
@@ -362,8 +379,9 @@ class MainWindow(QWidget):
     def _when(ts):
         when = datetime.fromtimestamp(ts)
         days = (datetime.now().date() - when.date()).days
-        day = "Heute" if days == 0 else "Gestern" if days == 1 else when.strftime("%d.%m.%Y")
-        return f"{day}, {when:%H:%M}"
+        date_fmt = "%d.%m.%Y" if i18n.current() == "de" else "%Y-%m-%d"
+        day = _("Heute") if days == 0 else _("Gestern") if days == 1 else when.strftime(date_fmt)
+        return _("{day}, {time}").format(day=day, time=f"{when:%H:%M}")
 
     def _entry(self, r, compact, last=False, open_=False):
         """Eine Zeile: nur Datum, App und Länge – der Text klappt erst auf Wunsch auf
@@ -384,7 +402,7 @@ class MainWindow(QWidget):
         txt.addWidget(title)
         app = pretty_app(r.get("app") or "")
         words = r.get("words") or len(r["clean"].split())
-        txt.addWidget(label(" · ".join(x for x in (app, f"{words} Wörter") if x), "muted"))
+        txt.addWidget(label(" · ".join(x for x in (app, _("{n} Wörter").format(n=words)) if x), "muted"))
         lay.addLayout(txt, 1)
 
         body = label(r["clean"], None, wrap=True)
@@ -412,10 +430,10 @@ class MainWindow(QWidget):
             lay.addWidget(b, 0, Qt.AlignVCenter)
             return b
 
-        cp = btn("copy", "Text kopieren", copy)
-        arrow = btn("chevron-up" if open_ else "chevron-down", "Text anzeigen", toggle)
+        cp = btn("copy", _("Text kopieren"), copy)
+        arrow = btn("chevron-up" if open_ else "chevron-down", _("Text anzeigen"), toggle)
         if not compact:
-            btn("trash-2", "Löschen", lambda: self._delete(r["id"]))
+            btn("trash-2", _("Löschen"), lambda: self._delete(r["id"]))
         return f
 
     def _copy(self, text):
@@ -425,9 +443,9 @@ class MainWindow(QWidget):
     def _history(self):
         w, lay = self._page()
         top = QHBoxLayout()
-        top.addWidget(label("Verlauf", "h2"))
+        top.addWidget(label(_("Verlauf"), "h2"))
         top.addStretch()
-        clear = QPushButton("Alles löschen")
+        clear = QPushButton(_("Alles löschen"))
         clear.setObjectName("danger")
         clear.setCursor(Qt.PointingHandCursor)
         clear.clicked.connect(self._clear_all)
@@ -438,7 +456,7 @@ class MainWindow(QWidget):
         srl = QHBoxLayout(sr)
         srl.setContentsMargins(0, 0, 0, 0)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Suchen …")
+        self.search.setPlaceholderText(_("Suchen …"))
         self.search.setClearButtonEnabled(True)
         # Lupe als echtes Feld-Symbol (vorher ein drübergelegtes Bild, das verrutschen konnte)
         self.search_action = self.search.addAction(QIcon(), QLineEdit.LeadingPosition)
@@ -459,14 +477,14 @@ class MainWindow(QWidget):
         rows = storage.history(q, limit=200)
         self._fill_rows(self.hist_box, rows, open_=bool(q))     # bei Suche Treffer gleich aufgeklappt
         if q and not rows:
-            self.hist_box.itemAt(0).widget().setText(f"Nichts gefunden für „{q}“.")
+            self.hist_box.itemAt(0).widget().setText(_("Nichts gefunden für „{query}“.").format(query=q))
 
     def _delete(self, entry_id):
         storage.delete_history(entry_id)
         self.refresh()
 
     def _clear_all(self):
-        if QMessageBox.question(self, "Murmel", "Den ganzen Verlauf löschen? Das kann man nicht rückgängig machen.") \
+        if QMessageBox.question(self, "Murmel", _("Den ganzen Verlauf löschen? Das kann man nicht rückgängig machen.")) \
                 == QMessageBox.Yes:
             storage.delete_history()
             self.refresh()
@@ -525,7 +543,7 @@ class MainWindow(QWidget):
             b = QToolButton()
             b.setObjectName("iconbtn")
             b.setIcon(theme.icon("trash-2", self.t["muted"], 16))
-            b.setToolTip("Löschen")
+            b.setToolTip(_("Löschen"))
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(on_del)
             fl.addWidget(b, 0, Qt.AlignTop)
@@ -533,13 +551,14 @@ class MainWindow(QWidget):
 
     # -------------------------------------------------------------- Wörterbuch
     def _dictionary(self):
-        w, lay = self._list_page("Wörterbuch", "Namen und Fachwörter, die Murmel richtig schreiben soll. "
-                                 "Optional: wie es oft falsch erkannt wird – das wird dann automatisch ersetzt.")
+        w, lay = self._list_page(_("Wörterbuch"), _("Namen und Fachwörter, die Murmel richtig schreiben soll. "
+                                                   "Optional: wie es oft falsch erkannt wird – das wird dann "
+                                                   "automatisch ersetzt."))
         self.dict_word = QLineEdit()
-        self.dict_word.setPlaceholderText("Richtig, z. B. ein Name")
+        self.dict_word.setPlaceholderText(_("Richtig, z. B. ein Name"))
         self.dict_heard = QLineEdit()
-        self.dict_heard.setPlaceholderText("Wird erkannt als … (optional)")
-        self._form_card(lay, [self.dict_word, self.dict_heard], "Hinzufügen", self._add_word)
+        self.dict_heard.setPlaceholderText(_("Wird erkannt als … (optional)"))
+        self._form_card(lay, [self.dict_word, self.dict_heard], _("Hinzufügen"), self._add_word)
         self.dict_box = QVBoxLayout()
         self.dict_box.setSpacing(10)
         lay.addLayout(self.dict_box)
@@ -563,25 +582,25 @@ class MainWindow(QWidget):
         self.dict_word.setFocus()
 
     def _refresh_dictionary(self):
-        rows = [(r["word"], f"wird ersetzt, wenn erkannt als „{r['replacement']}“" if r["replacement"] else
-                 "hilft der Erkennung", lambda _=False, i=r["id"]: (storage.delete_dictionary(i),
-                                                                   self._refresh_dictionary()))
+        rows = [(r["word"], _("wird ersetzt, wenn erkannt als „{heard}“").format(heard=r["replacement"])
+                 if r["replacement"] else _("hilft der Erkennung"),
+                 lambda _checked=False, i=r["id"]: (storage.delete_dictionary(i), self._refresh_dictionary()))
                 for r in storage.dictionary()]
-        self._simple_rows(self.dict_box, rows, "Noch leer. Trag oben Namen oder Fachwörter ein, "
-                                               "die Murmel falsch schreibt.")
+        self._simple_rows(self.dict_box, rows, _("Noch leer. Trag oben Namen oder Fachwörter ein, "
+                                                 "die Murmel falsch schreibt."))
 
     # ---------------------------------------------------------------- Snippets
     def _snippets(self):
-        w, lay = self._list_page("Snippets", "Sag nur das Kürzel – Murmel fügt den ganzen Text ein. "
-                                 "Greift nur, wenn das Kürzel die komplette Aufnahme ist.")
+        w, lay = self._list_page(_("Snippets"), _("Sag nur das Kürzel – Murmel fügt den ganzen Text ein. "
+                                                 "Greift nur, wenn das Kürzel die komplette Aufnahme ist."))
         self.snip_trigger = QLineEdit()
-        self.snip_trigger.setPlaceholderText("Kürzel, z. B. meine Signatur")
+        self.snip_trigger.setPlaceholderText(_("Kürzel, z. B. meine Signatur"))
         self.snip_trigger.setProperty("stretch", 1)
         self.snip_text = QPlainTextEdit()
-        self.snip_text.setPlaceholderText("Text, der eingefügt wird …")
+        self.snip_text.setPlaceholderText(_("Text, der eingefügt wird …"))
         self.snip_text.setFixedHeight(64)
         self.snip_text.setProperty("stretch", 2)
-        self._form_card(lay, [self.snip_trigger, self.snip_text], "Hinzufügen", self._add_snippet)
+        self._form_card(lay, [self.snip_trigger, self.snip_text], _("Hinzufügen"), self._add_snippet)
         self.snip_box = QVBoxLayout()
         self.snip_box.setSpacing(10)
         lay.addLayout(self.snip_box)
@@ -598,23 +617,23 @@ class MainWindow(QWidget):
         self._refresh_snippets()
 
     def _refresh_snippets(self):
-        rows = [(f"„{r['trigger']}“", r["text"][:160] + ("…" if len(r["text"]) > 160 else ""),
-                 lambda _=False, i=r["id"]: (storage.delete_snippet(i), self._refresh_snippets()))
+        rows = [(_("„{trigger}“").format(trigger=r["trigger"]), r["text"][:160] + ("…" if len(r["text"]) > 160 else ""),
+                 lambda _checked=False, i=r["id"]: (storage.delete_snippet(i), self._refresh_snippets()))
                 for r in storage.snippets()]
-        self._simple_rows(self.snip_box, rows, "Noch keine Snippets. Beispiel: Kürzel „meine Adresse“ → "
-                                               "deine komplette Anschrift.")
+        self._simple_rows(self.snip_box, rows, _("Noch keine Snippets. Beispiel: Kürzel „meine Adresse“ → "
+                                                 "deine komplette Anschrift."))
 
     # ------------------------------------------------------------------- Stile
     def _styles(self):
         import styles
-        w, lay = self._list_page("Stile", "Murmel passt den Text an die App an, in die du diktierst.")
+        w, lay = self._list_page(_("Stile"), _("Murmel passt den Text an die App an, in die du diktierst."))
         legend = card()
         ll = QVBoxLayout(legend)
         ll.setContentsMargins(22, 6, 22, 6)
-        for i, (k, desc) in enumerate((("Formell", "Mail & Dokumente – sauberes Satzende."),
-                                      ("Locker", "Chats – kein Punkt am Ende kurzer Nachrichten."),
-                                      ("Code", "Editor & Terminal – keine Großschreibung am Anfang."),
-                                      ("Standard", "Alles andere – so wie gesprochen."))):
+        for i, (k, desc) in enumerate(((_("Formell"), _("Mail & Dokumente – sauberes Satzende.")),
+                                      (_("Locker"), _("Chats – kein Punkt am Ende kurzer Nachrichten.")),
+                                      (_("Code"), _("Editor & Terminal – keine Großschreibung am Anfang.")),
+                                      (_("Standard"), _("Alles andere – so wie gesprochen.")))):
             r = QFrame()
             r.setObjectName("row" if i < 3 else "")
             rl = QHBoxLayout(r)
@@ -627,7 +646,7 @@ class MainWindow(QWidget):
             ll.addWidget(r)
         lay.addWidget(legend)
         lay.addSpacing(26)
-        lay.addWidget(label("DEINE APPS", "section"))
+        lay.addWidget(label(_("Deine Apps").upper(), "section"))
         lay.addSpacing(10)
         self.style_card = card()
         self.style_box = QVBoxLayout(self.style_card)
@@ -637,11 +656,11 @@ class MainWindow(QWidget):
         lay.addSpacing(14)
         add = QHBoxLayout()
         self.style_new = QLineEdit()
-        self.style_new.setPlaceholderText("Weitere App, z. B. notion.exe")
+        self.style_new.setPlaceholderText(_("Weitere App, z. B. notion.exe"))
         self.style_new.setFixedWidth(280)
         self.style_new.returnPressed.connect(self._add_style_app)
         add.addWidget(self.style_new)
-        b = QPushButton("Hinzufügen")
+        b = QPushButton(_("Hinzufügen"))
         b.setObjectName("ghost")
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(self._add_style_app)
@@ -684,7 +703,7 @@ class MainWindow(QWidget):
             rl.setContentsMargins(0, 10, 0, 10)
             rl.addWidget(label(pretty_app(k)), 1)
             cur = st.style_for(k, "", ov)
-            seg = Segmented([(s, n) for s, n in st.STYLES.items()], cur)
+            seg = Segmented([(s, _(n)) for s, n in st.STYLES.items()], cur)
             seg.changed.connect(lambda v, key=k: self._set_style(key, v))
             rl.addWidget(seg)
             self.style_box.addWidget(r)
@@ -695,7 +714,7 @@ class MainWindow(QWidget):
         self.setting_changed.emit("app_styles", ov)
 
     # ----------------------------------------------------------- Einstellungen
-    def _setting_row(self, box, title, hint, widget, last=False):
+    def _setting_row(self, box, title, hint, widget, last=False, key=None):
         row = QFrame()
         row.setObjectName("" if last else "row")
         rl = QHBoxLayout(row)
@@ -707,7 +726,7 @@ class MainWindow(QWidget):
             h = label(hint, "muted", wrap=True)
             txt.addWidget(h)
             self._hints = getattr(self, "_hints", {})
-            self._hints[title] = h
+            self._hints[key or title] = h            # stable key, independent of the language
         rl.addLayout(txt, 1)
         rl.addWidget(widget, 0, Qt.AlignRight | Qt.AlignVCenter)
         box.addWidget(row)
@@ -725,105 +744,119 @@ class MainWindow(QWidget):
 
     def _settings(self):
         w, lay = self._page()
-        lay.addWidget(label("Einstellungen", "h2"))
+        lay.addWidget(label(_("Einstellungen"), "h2"))
         lay.addSpacing(26)
         c = self.cfg
 
-        g = self._group(lay, "Mikrofon")
+        g = self._group(lay, _("Mikrofon"))
         self.mic_combo = QComboBox()
-        self.mic_combo.addItem(osapi.SYSTEM_DEFAULT_MIC, None)
+        self.mic_combo.addItem(osapi.system_default_mic(), None)
         for name in self.ctl.list_mics():
             self.mic_combo.addItem(name, name)
         cur = self.mic_combo.findData(c.get("mic_device"))
         self.mic_combo.setCurrentIndex(max(0, cur))
         self.mic_combo.currentIndexChanged.connect(
             lambda _: self.setting_changed.emit("mic_device", self.mic_combo.currentData()))
-        self._setting_row(g, "Eingabegerät", None, self.mic_combo)
+        self._setting_row(g, _("Eingabegerät"), None, self.mic_combo)
         self.level = QProgressBar()
         self.level.setObjectName("level")
         self.level.setRange(0, 100)
         self.level.setTextVisible(False)
         self.level.setFixedWidth(220)
-        self._setting_row(g, "Pegel", "Sprich etwas – der Balken sollte sich bewegen.", self.level, last=True)
+        self._setting_row(g, _("Pegel"), _("Sprich etwas – der Balken sollte sich bewegen."), self.level, last=True)
 
-        g = self._group(lay, "Diktieren")
+        g = self._group(lay, _("Diktieren"))
         hk = QComboBox()
-        hk.addItems(list(HOTKEYS))
-        cur_name = next((k for k, v in HOTKEYS.items() if v == c.get("hotkey")), next(iter(HOTKEYS)))
+        keys = hotkeys()
+        hk.addItems(list(keys))
+        cur_name = next((k for k, v in keys.items() if v == c.get("hotkey")), next(iter(keys)))
         hk.setCurrentText(cur_name)
-        hk.currentTextChanged.connect(lambda t: self.setting_changed.emit("hotkey", HOTKEYS[t]))
-        self._setting_row(g, "Tastenkürzel", "Halten zum Sprechen, doppelt tippen für Freihand.", hk)
-        lang = Segmented([("auto", "Auto (DE/EN)"), ("de", "Deutsch"), ("en", "Englisch")], c.get("language", "auto"))
+        hk.currentTextChanged.connect(lambda t: self.setting_changed.emit("hotkey", keys[t]))
+        self._setting_row(g, _("Tastenkürzel"), _("Halten zum Sprechen, doppelt tippen für Freihand."), hk)
+        # Dictation (recognition) language – independent of the interface language below.
+        lang = Segmented([("auto", _("Auto (DE/EN)")), ("de", _("Deutsch")), ("en", _("Englisch"))],
+                         c.get("language", "auto"))
         lang.changed.connect(lambda v: self.setting_changed.emit("language", v))
-        self._setting_row(g, "Sprache", None, lang)
+        self._setting_row(g, _("Diktiersprache"), _("Sprache, in der du diktierst. Ändert nichts an der Oberfläche."),
+                          lang)
         import llm
         has_ollama = llm.installed()
-        edit = Segmented([("off", "Aus"), ("normal", "Normal"), ("strong", "Stark")], c.get("cleanup", "normal"),
+        edit = Segmented([("off", _("Aus")), ("normal", _("Normal")), ("strong", _("Stark"))], c.get("cleanup", "normal"),
                          disabled=() if has_ollama else ("strong",),
-                         tips={"strong": "Regeln + lokale KI (Ollama) glättet die Sätze" if has_ollama
-                               else "Braucht Ollama (ollama.com) – ist nicht installiert"})
+                         tips={"strong": _("Regeln + lokale KI (Ollama) glättet die Sätze") if has_ollama
+                               else _("Braucht Ollama (ollama.com) – ist nicht installiert")})
         edit.changed.connect(lambda v: self.setting_changed.emit("cleanup", v))
-        self._setting_row(g, "Auto-Edit", "Füllwörter, Selbstkorrekturen, „neue Zeile“, Listen. "
-                                          "Stark = zusätzlich lokale KI (langsamer).", edit)
-        dev = Segmented([("auto", "Automatisch"), ("gpu", "GPU"), ("cpu", "CPU")], c.get("device", "auto"),
-                        tips={"auto": "Grafikkarte, wenn vorhanden – sonst Prozessor",
-                              "gpu": "Immer die NVIDIA-Grafikkarte (ohne GPU: Prozessor)",
-                              "cpu": "Immer der Prozessor – spart Akku, dafür langsamer"})
+        self._setting_row(g, _("Auto-Edit"), _("Füllwörter, Selbstkorrekturen, „neue Zeile“, Listen. "
+                                               "Stark = zusätzlich lokale KI (langsamer)."), edit)
+        dev = Segmented([("auto", _("Automatisch")), ("gpu", _("GPU")), ("cpu", _("CPU"))], c.get("device", "auto"),
+                        tips={"auto": _("Grafikkarte, wenn vorhanden – sonst Prozessor"),
+                              "gpu": _("Immer die NVIDIA-Grafikkarte (ohne GPU: Prozessor)"),
+                              "cpu": _("Immer der Prozessor – spart Akku, dafür langsamer")})
         dev.changed.connect(lambda v: self.setting_changed.emit("device", v))
-        self._setting_row(g, "Rechnen auf", "Wechsel lädt das Modell neu (ein paar Sekunden).", dev)
+        self._setting_row(g, _("Rechnen auf"), _("Wechsel lädt das Modell neu (ein paar Sekunden)."), dev)
         self.engine_label = label("", "chip")
-        self._setting_row(g, "Erkennung", "", self.engine_label, last=True)
+        self._setting_row(g, _("Erkennung"), "", self.engine_label, last=True, key="engine")
 
-        g = self._group(lay, "Allgemein")
+        g = self._group(lay, _("Allgemein"))
+        # Interface language: language names stay in their own language so they can always be found.
+        ui_lang = Segmented([("auto", _("Automatisch")), ("de", "Deutsch"), ("en", "English")],
+                            c.get("ui_language", "auto"),
+                            tips={"auto": _("Folgt der Systemsprache; Englisch, wenn sie nicht unterstützt wird.")})
+        ui_lang.changed.connect(lambda v: self.setting_changed.emit("ui_language", v))
+        other = "Interface language" if i18n.current() == "de" else N_("Sprache der Oberfläche")
+        self._setting_row(g, f'{_("Sprache der Oberfläche")} / {other}',
+                          _("Nur Menüs und Texte von Murmel. Die Diktiersprache bleibt unverändert."), ui_lang)
         name = QLineEdit(c.get("name", ""))
-        name.setPlaceholderText("Dein Name")
+        name.setPlaceholderText(_("Dein Name"))
         name.setFixedWidth(220)
         name.editingFinished.connect(lambda: self.setting_changed.emit("name", name.text().strip()))
-        self._setting_row(g, "Name", "Für die Begrüßung auf Home.", name)
+        self._setting_row(g, _("Name"), _("Für die Begrüßung auf Home."), name)
         snd = Toggle(bool(c.get("sounds", True)))
         snd.toggled.connect(lambda v: self.setting_changed.emit("sounds", v))
-        self._setting_row(g, "Sounds", "Leiser Ton beim Start und Ende der Aufnahme.", snd)
+        self._setting_row(g, _("Sounds"), _("Leiser Ton beim Start und Ende der Aufnahme."), snd)
         auto = Toggle(bool(c.get("autostart", False)))
         auto.toggled.connect(lambda v: self.setting_changed.emit("autostart", v))
-        self._setting_row(g, osapi.AUTOSTART_LABEL, "Murmel startet beim Anmelden im Tray.", auto)
+        self._setting_row(g, osapi.autostart_label(), _("Murmel startet beim Anmelden im Tray."), auto)
         oled = Toggle(int(c.get("screen_off_s", 60)) > 0)
         oled.toggled.connect(lambda v: self.setting_changed.emit("screen_off_s", 60 if v else 0))
-        self._setting_row(g, "Bildschirm automatisch aus", "Bei Aufnahme nach 1 Min. – schont OLED.", oled)
-        recdir = QPushButton("Ändern")
+        self._setting_row(g, _("Bildschirm automatisch aus"), _("Bei Aufnahme nach 1 Min. – schont OLED."), oled)
+        recdir = QPushButton(_("Ändern"))
         recdir.setObjectName("ghost")
         recdir.setCursor(Qt.PointingHandCursor)
         recdir.clicked.connect(self._choose_rec_dir)
-        self._setting_row(g, "Speicherort für Aufnahmen", self.ctl._rec_dir().as_posix()
-                          if hasattr(self.ctl, "_rec_dir") else "", recdir)
-        th = Segmented([("light", "Hell"), ("dark", "Dunkel"), ("system", "System")], c.get("theme", "system"))
+        self._setting_row(g, _("Speicherort für Aufnahmen"), self.ctl._rec_dir().as_posix()
+                          if hasattr(self.ctl, "_rec_dir") else "", recdir, key="rec_dir")
+        th = Segmented([("light", _("Hell")), ("dark", _("Dunkel")), ("system", _("System"))], c.get("theme", "system"))
         th.changed.connect(lambda v: self.setting_changed.emit("theme", v))
-        self._setting_row(g, "Design", None, th)
-        intro = QPushButton("Einführung zeigen")
+        self._setting_row(g, _("Design"), None, th)
+        intro = QPushButton(_("Einführung zeigen"))
         intro.setObjectName("ghost")
         intro.setCursor(Qt.PointingHandCursor)
         intro.clicked.connect(lambda: self.setting_changed.emit("show_onboarding", time.time()))
-        self._setting_row(g, "Einführung", "Die 5 Schritte vom ersten Start noch mal.", intro, last=True)
+        self._setting_row(g, _("Einführung"), _("Die 5 Schritte vom ersten Start noch mal."), intro, last=True)
 
-        g = self._group(lay, "Lokale KI (Ollama)")
-        self.ollama_chip = label("prüfe …", "chip")
-        self._setting_row(g, "Status", "Nur auf diesem Rechner (localhost). Ohne Ollama geht alles außer "
-                                       "„Stark“ und dem Command Mode.", self.ollama_chip)
+        g = self._group(lay, _("Lokale KI (Ollama)"))
+        self.ollama_chip = label(_("prüfe …"), "chip")
+        self._setting_row(g, _("Status"), _("Nur auf diesem Rechner (localhost). Ohne Ollama geht alles außer "
+                                            "„Stark“ und dem Command Mode."), self.ollama_chip)
         self.ollama_combo = QComboBox()
         self.ollama_combo.currentIndexChanged.connect(self._ollama_model_changed)
-        self._setting_row(g, "Modell", None, self.ollama_combo)
-        self._setting_row(g, "Command Mode", f"Text markieren, {osapi.combo_text(c.get('command_hotkey', ['ctrl', 'win', 'alt']))} halten, Anweisung sprechen "
-                                             "(„mach das formeller“, „übersetz ins Englische“).",
-                          label(osapi.combo_text(c.get("command_hotkey", ["ctrl", "win", "alt"])), "chip"), last=True)
+        self._setting_row(g, _("Modell"), None, self.ollama_combo)
+        command_keys = osapi.combo_text(c.get("command_hotkey", ["ctrl", "win", "alt"]))
+        self._setting_row(g, _("Command Mode"),
+                          _("Text markieren, {keys} halten, Anweisung sprechen („mach das formeller“, "
+                            "„übersetz ins Englische“).").format(keys=command_keys),
+                          label(command_keys, "chip"), last=True)
         lay.addStretch()
         return w
 
     def _choose_rec_dir(self):
         from PySide6.QtWidgets import QFileDialog
         cur = self.ctl._rec_dir() if hasattr(self.ctl, "_rec_dir") else None
-        d = QFileDialog.getExistingDirectory(self, "Speicherort für Aufnahmen", str(cur or ""))
+        d = QFileDialog.getExistingDirectory(self, _("Speicherort für Aufnahmen"), str(cur or ""))
         if d:
             self.setting_changed.emit("rec_dir", d)
-            h = getattr(self, "_hints", {}).get("Speicherort für Aufnahmen")
+            h = getattr(self, "_hints", {}).get("rec_dir")
             if h:
                 h.setText(d)
 
@@ -834,21 +867,24 @@ class MainWindow(QWidget):
 
         def work():
             st = llm.status()
-            self._ollama_status = st
-            QTimer.singleShot(0, self, self._show_ollama)    # zurück in den UI-Thread
+            try:
+                self._ollama_status = st
+                QTimer.singleShot(0, self, self._show_ollama)    # zurück in den UI-Thread
+            except RuntimeError:
+                pass        # window was rebuilt (e.g. language change) while the check was running
         threading.Thread(target=work, daemon=True).start()
 
     def _show_ollama(self):
         st = getattr(self, "_ollama_status", {})
         if not st.get("installed"):
-            self.ollama_chip.setText("nicht installiert")
+            self.ollama_chip.setText(_("nicht installiert"))
         elif not st.get("running"):
-            self.ollama_chip.setText("installiert · startet bei Bedarf")
+            self.ollama_chip.setText(_("installiert · startet bei Bedarf"))
         else:
-            self.ollama_chip.setText(f"läuft · {len(st['models'])} Modelle")
+            self.ollama_chip.setText(_("läuft · {n} Modelle").format(n=len(st["models"])))
         self.ollama_combo.blockSignals(True)
         self.ollama_combo.clear()
-        self.ollama_combo.addItem("Automatisch", None)
+        self.ollama_combo.addItem(_("Automatisch"), None)
         for m in st.get("models", []):
             self.ollama_combo.addItem(m, m)
         cur = self.ollama_combo.findData(self.cfg.get("ollama_model"))
@@ -861,15 +897,15 @@ class MainWindow(QWidget):
 
     def set_engine(self, text, gpu: bool):
         self.engine_label.setText(text)
-        h = getattr(self, "_hints", {}).get("Erkennung")
+        h = getattr(self, "_hints", {}).get("engine")
         if h:
             if gpu:
-                h.setText("Läuft auf der Grafikkarte – schnell.")
+                h.setText(_("Läuft auf der Grafikkarte – schnell."))
             elif self.cfg.get("device") == "cpu":
-                h.setText("Läuft auf dem Prozessor (so eingestellt).")
+                h.setText(_("Läuft auf dem Prozessor (so eingestellt)."))
             else:
-                h.setText("Läuft auf dem Prozessor. Schneller geht es mit einer aktiven NVIDIA-GPU "
-                          "(ASUS: GPU-Modus „Standard“ in Armoury Crate bzw. G-Helper).")
+                h.setText(_("Läuft auf dem Prozessor. Schneller geht es mit einer aktiven NVIDIA-GPU "
+                            "(ASUS: GPU-Modus „Standard“ in Armoury Crate bzw. G-Helper)."))
 
     def _tick_level(self):
         import math

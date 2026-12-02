@@ -6,25 +6,28 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 green() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
+# Messages follow the system language: German for de*, English otherwise.
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) MURMEL_DE=1 ;; *) MURMEL_DE=0 ;; esac
+t() { if [[ $MURMEL_DE == 1 ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 warn()  { printf '\033[1;33m!! \033[0m %s\n' "$*"; }
 
 # --- uv: lädt ein passendes Python herunter, egal was auf dem Mac installiert ist ---------------
 UV="$(command -v uv || true)"
 [[ -z "$UV" && -x "$HOME/.local/bin/uv" ]] && UV="$HOME/.local/bin/uv"
 if [[ -z "$UV" ]]; then
-    green "uv (Python-Paketmanager) installieren"
+    green "$(t "uv (Python-Paketmanager) installieren" "Installing uv (Python package manager)")"
     curl -LsSf https://astral.sh/uv/install.sh | sh
     UV="$HOME/.local/bin/uv"
 fi
 
-green "Python-Umgebung anlegen"
+green "$(t "Python-Umgebung anlegen" "Creating the Python environment")"
 "$UV" venv --python 3.12 --allow-existing .venv
-green "Pakete installieren (beim ersten Mal ein paar Minuten)"
+green "$(t "Pakete installieren (beim ersten Mal ein paar Minuten)" "Installing packages (a few minutes the first time)")"
 "$UV" pip install --python .venv/bin/python -r requirements.txt
 
 # --- Murmel.app bauen: eigenes App-Paket, damit macOS die Erlaubnisse "Murmel" zuordnet ----------
 APP="$HOME/Applications/Murmel.app"
-green "App anlegen: $APP"
+green "$(t "App anlegen:" "Creating the app:") $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cat > "$APP/Contents/MacOS/Murmel" <<EOF
@@ -65,9 +68,9 @@ for s in (16, 32, 64, 128, 256, 512, 1024):
     for n in names:
         open(f"{out}/{n}.png", "wb").write(data)
 PY
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/murmel.icns" || warn "Symbol konnte nicht erzeugt werden"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/murmel.icns" || warn "$(t "Symbol konnte nicht erzeugt werden" "The icon could not be created")"
 
-green "Fertig! Murmel startet jetzt."
+green "$(t "Fertig! Murmel startet jetzt." "Done! Murmel starts now.")"
 cat <<'TXT'
 
   Zwei Erlaubnisse braucht Murmel (einmalig):

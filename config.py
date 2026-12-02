@@ -2,8 +2,10 @@
 Windows: %APPDATA%\\Murmel\\settings.json   Linux: ~/.config/murmel/settings.json
 macOS: ~/Library/Application Support/Murmel/settings.json"""
 import json
+import logging
 import os
 import sys
+import time
 from pathlib import Path
 
 APP_NAME = "Murmel"
@@ -18,7 +20,8 @@ LOG_PATH = APP_DIR / "murmel.log"
 
 DEFAULTS = {
     "hotkey": ["ctrl", "win"],         # gedrückt halten = diktieren
-    "language": "auto",                 # auto (nur DE/EN) | de | en
+    "language": "auto",                 # DICTATION language: auto (nur DE/EN) | de | en
+    "ui_language": "auto",              # interface language: auto (system) | de | en – independent
     "model_gpu": "large-v3-turbo",
     "model_cpu": "small",
     "device": "auto",                   # auto (GPU wenn da, sonst CPU) | gpu | cpu
@@ -44,17 +47,39 @@ DEFAULTS = {
 }
 
 
+def ensure_dir() -> None:
+    """Settings, history database and log are personal: keep the folder private (0700)."""
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":
+        try:
+            os.chmod(APP_DIR, 0o700)
+        except OSError:
+            pass
+
+
 def load() -> dict:
     cfg = dict(DEFAULTS)
     try:
-        cfg.update(json.loads(SETTINGS_PATH.read_text(encoding="utf-8")))
-    except Exception:
-        pass
+        stored = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return cfg
+    except (OSError, ValueError) as e:
+        # A damaged file must not be overwritten silently by the next save: keep a copy.
+        logging.getLogger("murmel").warning("settings.json unreadable (%s) – using defaults", e)
+        try:
+            SETTINGS_PATH.replace(SETTINGS_PATH.with_name(f"settings.broken-{int(time.time())}.json"))
+        except OSError:
+            pass
+        return cfg
+    if isinstance(stored, dict):
+        cfg.update(stored)
+    if cfg.get("ui_language") not in ("auto", "de", "en"):
+        cfg["ui_language"] = "auto"
     return cfg
 
 
 def save(cfg: dict) -> None:
-    APP_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_dir()
     tmp = SETTINGS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(SETTINGS_PATH)   # atomar: nie eine halb geschriebene Datei

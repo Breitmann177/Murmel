@@ -60,7 +60,7 @@ def _crash_box(text):
 
 
 def main():
-    config.APP_DIR.mkdir(parents=True, exist_ok=True)
+    config.ensure_dir()
     logging.basicConfig(filename=config.LOG_PATH, level=logging.INFO, encoding="utf-8",
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not _single_instance():

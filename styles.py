@@ -9,7 +9,10 @@ Regeln nach Fenstertitel.
 """
 import re
 
-STYLES = {"standard": "Standard", "formal": "Formell", "casual": "Locker", "code": "Code"}
+from i18n import N_
+
+# Values are German source labels; translated with i18n._() where they are shown.
+STYLES = {"standard": N_("Standard"), "formal": N_("Formell"), "casual": N_("Locker"), "code": N_("Code")}
 
 DEFAULT_APPS = {
     "outlook": "formal", "olk": "formal", "winword": "formal", "thunderbird": "formal",

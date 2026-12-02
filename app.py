@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 import cleanup
 import config
+import i18n
 import llm
 import sounds
 import storage
@@ -26,6 +27,7 @@ import styles
 import theme
 from audio import SR, Mic, input_devices, rescan_devices
 from stt_worker import STTProxy
+from i18n import _
 from ui.widget import Pill
 import osapi
 from osapi import (PushToTalkHook, foreground, idle_seconds, inject, monitor_off, monitor_on,
@@ -48,6 +50,7 @@ class Controller(QObject):
         super().__init__()
         self.app = app
         self.cfg = config.load()
+        i18n.set_language(self.cfg.get("ui_language", "auto"))   # interface only, never the dictation
         osapi.init(app)                  # Linux: Zwischenablage-Brücke + virtuelle Tastatur
         theme.load_fonts()
         self.bridge = Bridge()
@@ -58,7 +61,7 @@ class Controller(QObject):
         self.pill = Pill(level_source=lambda: self.mic.level)
         self.pill.set_theme(theme.tokens(self.cfg.get("theme", "system")))
         self.window = None
-        self.engine_text, self.engine_gpu = "lädt …", False
+        self.engine_text, self.engine_gpu = _("lädt …"), False
         self.ready = False
         self.stt_lock = threading.Lock()     # Vorschau und finaler Durchlauf nie gleichzeitig
         self.preview_lock = threading.Lock()
@@ -126,7 +129,7 @@ class Controller(QObject):
         except Exception as e:  # noqa: BLE001
             if not quiet:
                 log.error("Mikrofon: %s", e)
-                self.pill.set_state("error", "Kein Mikrofon", 5000)
+                self.pill.set_state("error", _("Kein Mikrofon"), 5000)
             return False
         # Alte Einstellungen speicherten die Gerätenummer -> einmalig auf den Namen umstellen
         if isinstance(self.cfg.get("mic_device"), int) and self.mic.device_name:
@@ -169,18 +172,26 @@ class Controller(QObject):
     def _build_tray(self):
         import os
         self.tray = QSystemTrayIcon(QIcon(os.path.join(theme.ASSETS, "murmel.ico")), self.app)
-        self.tray.setToolTip("Murmel – lädt …")
+        self.tray.setToolTip(_("Murmel – lädt …"))
         self.tray.activated.connect(
             lambda reason: self.open_window() if reason == QSystemTrayIcon.Trigger else None)
+        self._build_tray_menu()
+        self.tray.show()
+
+    def _build_tray_menu(self):
+        """(Re)build the tray menu – also after the interface language changed."""
+        paused = self.act_pause.isChecked() if getattr(self, "act_pause", None) else False
         m = QMenu()
-        m.addAction("Murmel öffnen", self.open_window)
-        self.act_pause = QAction("Pausieren", m, checkable=True)
+        m.addAction(_("Murmel öffnen"), self.open_window)
+        self.act_pause = QAction(_("Pausieren"), m, checkable=True)
+        self.act_pause.setChecked(paused)
         self.act_pause.toggled.connect(self.set_paused)
         m.addAction(self.act_pause)
-        lang_menu = m.addMenu("Sprache")
+        # Dictation (recognition) language – not the interface language.
+        lang_menu = m.addMenu(_("Diktiersprache"))
         grp = QActionGroup(lang_menu)
         self.lang_actions = {}
-        for key, text in (("auto", "Auto (DE/EN)"), ("de", "Deutsch"), ("en", "Englisch")):
+        for key, text in (("auto", _("Auto (DE/EN)")), ("de", _("Deutsch")), ("en", _("Englisch"))):
             a = QAction(text, lang_menu, checkable=True)
             a.setChecked(self.cfg.get("language") == key)
             a.triggered.connect(lambda _=False, k=key: self.change_setting("language", k))
@@ -188,10 +199,9 @@ class Controller(QObject):
             lang_menu.addAction(a)
             self.lang_actions[key] = a
         m.addSeparator()
-        m.addAction("Beenden", self.quit)
+        m.addAction(_("Beenden"), self.quit)
         self.tray.setContextMenu(m)
         self._menu = m
-        self.tray.show()
 
     def set_paused(self, on):
         self.hook.enabled = not on
@@ -204,7 +214,7 @@ class Controller(QObject):
             self.window = MainWindow(self)
             self.window.setWindowIcon(self.tray.icon())
             self.window.setting_changed.connect(self.change_setting)
-            self.window.set_status(self.engine_text if self.ready else "Modell lädt …")
+            self.window.set_status(self.engine_text if self.ready else _("Modell lädt …"))
             self.window.set_engine(self.engine_text, self.engine_gpu)
         self.window.open(page)
 
@@ -243,7 +253,9 @@ class Controller(QObject):
             self.apply_theme()
         elif key == "autostart":
             if not set_autostart(bool(value)):
-                self.pill.set_state("error", "Autostart nicht gesetzt", 3000)
+                self.pill.set_state("error", _("Autostart nicht gesetzt"), 3000)
+        elif key == "ui_language":
+            self._retranslate()
         elif key == "language":
             for k, a in self.lang_actions.items():
                 a.setChecked(k == value)
@@ -254,6 +266,27 @@ class Controller(QObject):
         if self.window and key == "name":
             self.window.refresh()
 
+    def _retranslate(self):
+        """Interface language changed: rebuild the texts live (dictation is not affected)."""
+        i18n.set_language(self.cfg.get("ui_language", "auto"))
+        self._build_tray_menu()
+        if self.ready:
+            self.tray.setToolTip(_("Murmel – bereit ({info})").format(info=self.engine_text))
+        else:
+            self.tray.setToolTip(_("Murmel – lädt …"))
+        self.pill.hint = osapi.combo_text(self.cfg["hotkey"])
+        self.pill.update()
+        if self.window is not None:
+            page = getattr(self.window, "current", "settings")
+            visible = self.window.isVisible()
+            geometry = self.window.saveGeometry()
+            old, self.window = self.window, None
+            old.hide()
+            old.deleteLater()
+            if visible:
+                self.open_window(page)
+                self.window.restoreGeometry(geometry)
+
     # ---------------------------------------------------------------- Laden
     def _load(self):
         try:
@@ -262,7 +295,7 @@ class Controller(QObject):
             self.bridge.loaded.emit(f"{self.stt.model_name} · {'GPU' if gpu else 'CPU'}", gpu)
         except Exception:  # noqa: BLE001
             log.exception("Modell")
-            self.bridge.load_failed.emit("Modell nicht ladbar")
+            self.bridge.load_failed.emit(_("Modell nicht ladbar"))
 
     def on_engine(self, device, name):
         """Worker (neu) gestartet – z. B. nach GPU-Wegfall auf CPU oder zurück auf GPU."""
@@ -271,7 +304,7 @@ class Controller(QObject):
         if not self.ready:
             return                              # erster Start: on_loaded übernimmt
         self.engine_text, self.engine_gpu = info, gpu
-        self.tray.setToolTip(f"Murmel – bereit ({info})")
+        self.tray.setToolTip(_("Murmel – bereit ({info})").format(info=info))
         if self.window:
             self.window.set_status(info)
             self.window.set_engine(info, gpu)
@@ -284,10 +317,10 @@ class Controller(QObject):
             return
         self._gpu_switching = True
         self.ready = False
-        self.engine_text = "wechselt …"
+        self.engine_text = _("wechselt …")
         self.pill.set_state("loading")
         if self.window:
-            self.window.set_engine("wechselt …", False)
+            self.window.set_engine(_("wechselt …"), False)
 
         def work():
             try:
@@ -296,7 +329,7 @@ class Controller(QObject):
                 self.bridge.loaded.emit(f"{self.stt.model_name} · {'GPU' if gpu else 'CPU'}", gpu)
             except Exception:  # noqa: BLE001
                 log.exception("Wechsel GPU/CPU")
-                self.bridge.load_failed.emit("Modell nicht ladbar")
+                self.bridge.load_failed.emit(_("Modell nicht ladbar"))
             finally:
                 self._gpu_switching = False
         threading.Thread(target=work, daemon=True, name="engine-switch").start()
@@ -323,7 +356,7 @@ class Controller(QObject):
     def on_loaded(self, info, gpu):
         self.ready = True
         self.engine_text, self.engine_gpu = info, gpu
-        self.tray.setToolTip(f"Murmel – bereit ({info})")
+        self.tray.setToolTip(_("Murmel – bereit ({info})").format(info=info))
         self.pill.set_state("idle")
         if self.window:
             self.window.set_status(info)
@@ -334,7 +367,7 @@ class Controller(QObject):
     def on_hotkey(self, ev):
         now = time.monotonic()
         if ev == "hook_failed":
-            self.pill.set_state("error", osapi.HOOK_FAILED, 6000)
+            self.pill.set_state("error", osapi.hook_failed(), 6000)
         elif ev == "press":
             if self.state == "handsfree":
                 self.finish()                     # im Freihand-Modus beendet erneutes Tippen
@@ -342,7 +375,7 @@ class Controller(QObject):
             if self.state != "idle":
                 return
             if not self.ready:
-                self.pill.set_state("error", "Modell lädt noch …", 1500)
+                self.pill.set_state("error", _("Modell lädt noch …"), 1500)
                 return
             handsfree = now - self.last_tap < self.cfg["double_tap_s"]
             self._begin(foreground(), handsfree)
@@ -593,23 +626,23 @@ class Controller(QObject):
         try:
             selection = inject.copy_selection()
             if not selection.strip():
-                res["error"] = "Erst Text markieren"
+                res["error"] = _("Erst Text markieren")
                 return
             with self.stt_lock:
-                instruction, _lang, _ = self.stt.transcribe(audio)
+                instruction, _lang, _t_stt = self.stt.transcribe(audio)
             if not instruction:
-                res["error"] = "Nichts verstanden"
+                res["error"] = _("Nichts verstanden")
                 return
             if not llm.ensure_running():
-                res["error"] = "Ollama startet nicht"
+                res["error"] = _("Ollama startet nicht")
                 return
             model = llm.pick_model(self.cfg.get("ollama_model"))
             if not model:
-                res["error"] = "Kein Ollama-Modell"
+                res["error"] = _("Kein Ollama-Modell")
                 return
             out = llm.command(selection, instruction, model)
             if not out:
-                res["error"] = "Keine Antwort"
+                res["error"] = _("Keine Antwort")
                 return
             mode = inject.paste(out, target, self.cfg["paste_restore_ms"])
             total = time.perf_counter() - t_release
@@ -618,7 +651,7 @@ class Controller(QObject):
             res.update(ok=True, mode=mode, text=out, latency=total)
         except Exception:  # noqa: BLE001
             log.exception("Befehl")
-            res["error"] = "Befehl fehlgeschlagen"
+            res["error"] = _("Befehl fehlgeschlagen")
         finally:
             self.bridge.result.emit(res)
 
@@ -660,7 +693,7 @@ class Controller(QObject):
         res = {"ok": False}
         try:
             if len(audio) < SR * 0.25:
-                res["error"] = "Nichts verstanden"
+                res["error"] = _("Nichts verstanden")
                 return
             if parts or done:           # lange Freihand-Aufnahme: nur noch der Rest fehlt
                 rest = audio[done:]
@@ -680,7 +713,7 @@ class Controller(QObject):
                         lecture.unlink(missing_ok=True)
                     except Exception:  # noqa: BLE001
                         pass
-                    res["error"] = "Zu kurz – nicht gespeichert"
+                    res["error"] = _("Zu kurz – nicht gespeichert")
                     return
                 self._write_lecture(lecture, parts if parts else [raw], lang)
                 text = lecture.read_text(encoding="utf-8").strip()
@@ -691,7 +724,7 @@ class Controller(QObject):
                 return
             text, style = self._shape_text(raw, lang, target)
             if not text:
-                res["error"] = "Nichts verstanden"
+                res["error"] = _("Nichts verstanden")
                 return
             t_paste = time.perf_counter()
             # Leerzeichen hinten, damit das nächste Diktat nicht am Wort klebt (nicht nach Umbruch)
@@ -706,19 +739,19 @@ class Controller(QObject):
             res.update(ok=True, mode=mode, text=text, latency=total)
         except Exception:  # noqa: BLE001
             log.exception("Verarbeitung")
-            res["error"] = "Fehler beim Erkennen"
+            res["error"] = _("Fehler beim Erkennen")
         finally:
             self.bridge.result.emit(res)
 
     def on_result(self, res):
         self.state = "idle"
         if not res.get("ok"):
-            self.pill.set_state("error", res.get("error", "Fehler"), 3000)
+            self.pill.set_state("error", res.get("error", _("Fehler")), 3000)
         elif res.get("mode") == "saved":
             self.pill.set_state("done", hold_ms=1200)
-            self.tray.showMessage("Murmel", "Aufnahme gespeichert", self.tray.icon(), 2500)
+            self.tray.showMessage("Murmel", _("Aufnahme gespeichert"), self.tray.icon(), 2500)
         elif res.get("mode") == "clipboard":
-            self.pill.set_state("error", "In der Zwischenablage", 2200)
+            self.pill.set_state("error", _("In der Zwischenablage"), 2200)
         else:
             self.pill.set_state("done", hold_ms=600)
         if self.window and self.window.isVisible():

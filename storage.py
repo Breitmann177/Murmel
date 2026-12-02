@@ -4,6 +4,7 @@ Warum SQLite? Eine Datei, keine Installation, eingebaut in Python, transaktionss
 Volltext-tauglichem LIKE schnell genug für zehntausende Diktate. Jeder Thread bekommt seine
 eigene Verbindung (sqlite3-Verbindungen dürfen nicht zwischen Threads geteilt werden).
 """
+import os
 import sqlite3
 import threading
 import time
@@ -39,8 +40,14 @@ CREATE TABLE IF NOT EXISTS snippets (
 def db():
     con = getattr(_local, "con", None)
     if con is None:
-        config.APP_DIR.mkdir(parents=True, exist_ok=True)
+        config.ensure_dir()
+        new = not DB_PATH.exists()
         con = sqlite3.connect(DB_PATH)
+        if new and os.name == "posix":
+            try:
+                os.chmod(DB_PATH, 0o600)       # dictation history is personal
+            except OSError:
+                pass
         con.row_factory = sqlite3.Row
         con.executescript(SCHEMA)
         _local.con = con
