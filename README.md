@@ -8,9 +8,9 @@ Hold a key, speak, and release – your words appear at the cursor. Speech recog
 
 ## Downloads
 
-[![Download for Linux](https://img.shields.io/badge/Download_for_Linux-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz) [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip) [![Download for macOS](https://img.shields.io/badge/Download_for_macOS-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip)
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-Murmel--Setup.exe-14513F?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Setup.exe) [![Download for Linux](https://img.shields.io/badge/Download_for_Linux-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz) [![Download for macOS](https://img.shields.io/badge/Download_for_macOS-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip)
 
-Private releases require a GitHub account with access to this repository. The first start downloads the speech model once.
+The first start downloads the speech model once.
 
 ## Usage
 
@@ -38,7 +38,14 @@ Hover over the small pill at the bottom of the screen for options. The record bu
 
 ### Windows
 
-Install 64-bit Python 3.12 from [python.org](https://www.python.org/downloads/) and enable "Add python.exe to PATH". Extract the Windows archive and run `install.bat`. It creates a Python environment, installs the dependencies, adds a Start menu entry and launches Murmel. With a compatible NVIDIA GPU the CUDA packages are installed and `large-v3-turbo` is used; CPU mode uses `small`. Autostart can be switched on in Settings.
+Download **Murmel-Setup.exe**, open it, choose the folder and click **Install**. Everything Murmel needs is included – no Python, no terminal and no administrator rights. The setup speaks German or English (following Windows), adds a Start menu entry and optionally a desktop shortcut, and can start Murmel right away. Murmel is installed for your user in `%LOCALAPPDATA%\Programs\Murmel` by default.
+
+- **Updates:** run the newer `Murmel-Setup.exe`. Settings, history, dictionary and snippets are kept.
+- **Uninstall:** Windows Settings → Apps → Murmel. You are asked whether your settings and history should be deleted too.
+- **Speech recognition** in the setup version runs on the CPU (`small` model). For NVIDIA GPU acceleration (`large-v3-turbo`, live preview) use the script installation: install 64-bit Python 3.12 from [python.org](https://www.python.org/downloads/), download the source code of the release and run `install.bat`.
+- **Code signing:** releases are only signed once a code-signing certificate is set up (see [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md)); the release notes say whether a setup is signed. Unsigned versions are blocked by Smart App Control.
+
+Autostart can be switched on in Settings.
 
 ### macOS
 
@@ -74,7 +81,7 @@ Murmel has two independent language settings:
 - **Interface language** (Settings → General): **Automatic**, **Deutsch** or **English**. Automatic follows the system language – German for `de`, `de_DE`, `de_AT`, `de_CH` and other German locales, English for `en`, `en_US`, `en_GB` and so on, and English for unknown, unsupported or missing locales. On Linux the effective locale comes from `LC_ALL`, `LC_MESSAGES` or `LANG` (a `LANGUAGE` list is respected); on Windows and macOS from the system locale reported by Qt. The choice is saved as `ui_language` and survives restarts. A change applies immediately: the window and the tray menu are rebuilt.
 - **Dictation language** (Settings → Dictation, and the tray menu): Auto (DE/EN), German or English for speech recognition. It is saved as `language`, as before.
 
-Changing the interface language never changes recognition, transcripts, saved recordings or the history. No network access or translation service is used for the interface. The installers follow the system language on Linux and macOS; `install.bat` prints its messages in both languages.
+Changing the interface language never changes recognition, transcripts, saved recordings or the history. No network access or translation service is used for the interface. The installers follow the system language; `install.bat` prints its messages in both languages.
 
 ## Configuration and data
 
@@ -108,13 +115,16 @@ The directory contains `settings.json`, the history database `murmel.db` (raw an
 python -m unittest discover tests
 ```
 
+Releases: set `VERSION`, commit and push the tag `v<VERSION>`. GitHub Actions (`.github/workflows/release.yml`) builds `Murmel-Setup.exe` (embedded python.org Python + all wheels, Inno Setup), signs it when a certificate is configured, installs, starts, updates and uninstalls it on a fresh Windows runner, runs the tests on Linux and publishes the release. Windows build files are in `packaging/windows/`; signing is described in [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md).
+
 The tests cover text cleanup, styles, snippets and dictionary, the Linux and macOS hotkey logic, the recognition helper, and the interface language (locale detection and fallback, independence from the dictation language, persistence, damaged settings files, private data directory, catalog completeness). The worker crash test needs `MURMEL_SLOW_TESTS=1` and a real speech model; platform-specific tests are skipped on other systems.
 
 User-visible text is written in German inside `_("…")` (or `N_("…")` for tables) and needs an English entry in `i18n.py`; the tests fail otherwise.
 
 ## Uninstallation
 
-- **Windows:** delete the Start menu shortcut `Murmel`, the extracted folder and `%APPDATA%\Murmel`.
+- **Windows (setup):** Settings → Apps → Murmel → Uninstall. Downloaded speech models stay in `%USERPROFILE%\.cache\huggingface` and can be deleted there.
+- **Windows (`install.bat`):** delete the Start menu shortcut `Murmel`, the extracted folder and `%APPDATA%\Murmel`.
 - **macOS:** delete `~/Applications/Murmel.app`, the extracted folder and `~/Library/Application Support/Murmel`; remove Murmel from Accessibility.
 - **Linux:** delete `~/.local/share/applications/murmel.desktop`, the extracted folder and `~/.config/murmel`, then remove the input permissions with
   `sudo rm /etc/udev/rules.d/70-murmel.rules /etc/modules-load.d/murmel-uinput.conf && sudo udevadm control --reload-rules`.

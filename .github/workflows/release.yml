@@ -1,0 +1,206 @@
+# Build, test and publish Murmel.
+#
+# New version: set VERSION (e.g. 1.2.0), commit, then push the tag v1.2.0.
+#   -> Windows: Murmel-Setup.exe is built, (signed,) installed, started, updated and
+#      uninstalled on a fresh Windows runner, then published together with the Linux and
+#      macOS archives as GitHub release.
+# Pull requests and manual runs build and test everything, without publishing.
+#
+# Code signing (optional until a certificate exists – see docs/WINDOWS-SIGNING.md):
+#   repository variable  MURMEL_SIGN_MODE = artifact
+#   repository variables MURMEL_SIGN_ENDPOINT, MURMEL_SIGN_ACCOUNT, MURMEL_SIGN_PROFILE
+#   repository secrets   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID (OIDC, no password)
+name: Build and release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libportaudio2 libegl1 libxkbcommon0 libdbus-1-3 >/dev/null
+          python -m pip install --quiet -r requirements.txt
+      - name: Unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -v tests
+      - name: Self-test (imports, Qt, worker process)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python main.pyw --selftest selftest.json; rc=$?
+          cat selftest.json; exit $rc
+      - name: Installer scripts are valid shell
+        run: bash -n install.sh && bash -n install-mac.sh
+
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write          # only used for Azure login (code signing)
+    env:
+      SIGN: ${{ vars.MURMEL_SIGN_MODE == 'artifact' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"      # must match the embedded Python (checksum in build.py)
+
+      - name: Build program folder
+        run: python packaging/windows/build.py
+
+      - name: Unit tests with the bundled interpreter
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $code = "import sys, unittest; sys.path.insert(0, r'$PWD'); " +
+                  "r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover(r'$PWD\tests', top_level_dir=r'$PWD')); " +
+                  "sys.exit(not r.wasSuccessful())"
+          & dist\Murmel\python.exe -c $code
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Signatures before signing
+        shell: pwsh
+        run: packaging\windows\verify-signatures.ps1 -Path dist\Murmel -Report dist\signatures-unsigned-build.csv
+
+      - name: Azure login (code signing)
+        if: env.SIGN == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Prepare signing client
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'signing'
+          foreach ($pkg in 'Microsoft.ArtifactSigning.Client', 'Microsoft.Trusted.Signing.Client') {
+            nuget install $pkg -x -OutputDirectory $d -NonInteractive 2>&1 | Out-Host
+            $dlib = Get-ChildItem $d -Recurse -Filter Azure.CodeSigning.Dlib.dll -ErrorAction SilentlyContinue |
+                    Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+            if ($dlib) { break }
+          }
+          if (-not $dlib) { throw 'Artifact Signing client (Azure.CodeSigning.Dlib.dll) not found.' }
+          "MURMEL_SIGN_DLIB=$($dlib.FullName)" >> $env:GITHUB_ENV
+          "MURMEL_SIGN_MODE=artifact" >> $env:GITHUB_ENV
+          "MURMEL_SIGN_ENDPOINT=${{ vars.MURMEL_SIGN_ENDPOINT }}" >> $env:GITHUB_ENV
+          "MURMEL_SIGN_ACCOUNT=${{ vars.MURMEL_SIGN_ACCOUNT }}" >> $env:GITHUB_ENV
+          "MURMEL_SIGN_PROFILE=${{ vars.MURMEL_SIGN_PROFILE }}" >> $env:GITHUB_ENV
+
+      - name: Sign unsigned program files
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          packaging\windows\sign.ps1 -Folder dist\Murmel -OnlyUnsigned
+          packaging\windows\verify-signatures.ps1 -Path dist\Murmel -RequireAll -Report dist\signatures.csv
+
+      - name: Build Murmel-Setup.exe
+        shell: pwsh
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          $isccArgs = @("/DVersion=$v")
+          if ($env:SIGN -eq 'true') {
+            $sign = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PWD\packaging\windows\sign.ps1`" `$f"
+            $isccArgs += @('/DSign', "/Smurmelsign=$sign")
+          }
+          & $iscc @isccArgs packaging\windows\murmel.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item dist\Murmel-Setup.exe | Format-List Name, Length
+
+      - name: Setup signature
+        shell: pwsh
+        run: |
+          if ($env:SIGN -eq 'true') { packaging\windows\verify-signatures.ps1 -Path dist\Murmel-Setup.exe -RequireAll }
+          else { Get-AuthenticodeSignature dist\Murmel-Setup.exe | Format-List Status, StatusMessage; Write-Host '::warning::Murmel-Setup.exe is NOT signed (no certificate configured). Smart App Control will block it.' }
+
+      - name: Install, start, update and uninstall test
+        shell: pwsh
+        run: packaging\windows\install-test.ps1 -Setup dist\Murmel-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Murmel-Setup.exe
+            dist/signatures*.csv
+          if-no-files-found: error
+
+  release:
+    needs: [linux-tests, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SIGNED: ${{ vars.MURMEL_SIGN_MODE == 'artifact' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match VERSION
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $v"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out
+      - name: Linux and macOS archives
+        run: |
+          git archive --format=tar.gz --prefix=Murmel/ -o out/Murmel-Linux.tar.gz HEAD -- . ':!packaging' ':!.github'
+          git archive --format=zip --prefix=Murmel/ -o out/Murmel-macOS.zip HEAD -- . ':!packaging' ':!.github'
+          rm -f out/signatures*.csv
+          (cd out && sha256sum Murmel-Setup.exe Murmel-Linux.tar.gz Murmel-macOS.zip > SHA256SUMS.txt)
+          cat out/SHA256SUMS.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          r="https://github.com/${{ github.repository }}/releases/download/$GITHUB_REF_NAME"
+          if [ "$SIGNED" = "true" ]; then
+            note_en="The Windows setup is digitally signed."
+            note_de="Das Windows-Setup ist digital signiert."
+          else
+            note_en="This Windows setup is **not yet digitally signed**. Windows SmartScreen may show *“Windows protected your PC”* (click *More info → Run anyway*); with **Smart App Control** turned on, Windows blocks unsigned apps and there is no way to allow them – a signed version is in preparation."
+            note_de="Dieses Windows-Setup ist **noch nicht digital signiert**. SmartScreen kann *„Der Computer wurde durch Windows geschützt“* anzeigen (*Weitere Informationen → Trotzdem ausführen*); bei eingeschalteter **Intelligenter App-Steuerung** (Smart App Control) blockiert Windows unsignierte Apps ohne Ausnahme – eine signierte Version ist in Vorbereitung."
+          fi
+          cat > notes.md <<NOTES
+          ## Download
+
+          | System | File | Install |
+          |---|---|---|
+          | **Windows 10/11** | **[⬇ Murmel-Setup.exe]($r/Murmel-Setup.exe)** | open it → choose folder → *Install* |
+          | Linux | [Murmel-Linux.tar.gz]($r/Murmel-Linux.tar.gz) | extract → \`./install.sh\` |
+          | macOS | [Murmel-macOS.zip]($r/Murmel-macOS.zip) | extract → \`bash install-mac.sh\` |
+
+          Windows: everything is included – no Python, no terminal, no administrator rights. Updates keep your settings and history. Uninstall via *Settings → Apps*. $note_en
+
+          **Deutsch:** Windows: **Murmel-Setup.exe** herunterladen, öffnen, Ordner wählen, *Installieren*. Alles ist enthalten – kein Python, kein Terminal, keine Administratorrechte. Updates behalten Einstellungen und Verlauf. $note_de
+
+          The first start downloads the speech model once (about 500 MB). Checksums: SHA256SUMS.txt
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$GITHUB_REF_NAME" out/Murmel-Setup.exe out/Murmel-Linux.tar.gz out/Murmel-macOS.zip out/SHA256SUMS.txt \
+            --title "Murmel $v" --notes-file notes.md --latest

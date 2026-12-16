@@ -8,9 +8,9 @@ Taste halten, sprechen, loslassen – der Text erscheint am Cursor. Die Spracher
 
 ## Downloads
 
-[![Download für Linux](https://img.shields.io/badge/Download_for_Linux-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz) [![Download für Windows](https://img.shields.io/badge/Download_for_Windows-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Windows.zip) [![Download für macOS](https://img.shields.io/badge/Download_for_macOS-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip)
+[![Download für Windows](https://img.shields.io/badge/Download_f%C3%BCr_Windows-Murmel--Setup.exe-14513F?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Setup.exe) [![Download für Linux](https://img.shields.io/badge/Download_f%C3%BCr_Linux-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-Linux.tar.gz) [![Download für macOS](https://img.shields.io/badge/Download_f%C3%BCr_macOS-333333?style=for-the-badge)](https://github.com/Breitmann177/Murmel/releases/latest/download/Murmel-macOS.zip)
 
-Private Releases erfordern ein GitHub-Konto mit Zugriff auf dieses Repository. Beim ersten Start wird das Sprachmodell einmalig heruntergeladen.
+Beim ersten Start wird das Sprachmodell einmalig heruntergeladen.
 
 ## Bedienung
 
@@ -38,7 +38,14 @@ Mit der Maus über die kleine Pille unten am Bildschirm fahren, um die Optionen 
 
 ### Windows
 
-64-Bit-Python 3.12 von [python.org](https://www.python.org/downloads/) installieren und „Add python.exe to PATH“ aktivieren. Das Windows-Archiv entpacken und `install.bat` ausführen. Es legt eine Python-Umgebung an, installiert die Abhängigkeiten, erstellt einen Startmenü-Eintrag und startet Murmel. Mit einer passenden NVIDIA-GPU werden die CUDA-Pakete installiert und `large-v3-turbo` genutzt; im CPU-Modus `small`. Autostart lässt sich in den Einstellungen einschalten.
+**Murmel-Setup.exe** herunterladen, öffnen, Ordner wählen und auf **Installieren** klicken. Alles, was Murmel braucht, ist enthalten – kein Python, kein Terminal, keine Administratorrechte. Das Setup spricht Deutsch oder Englisch (je nach Windows), legt einen Startmenü-Eintrag und auf Wunsch eine Desktop-Verknüpfung an und kann Murmel direkt starten. Standardordner ist `%LOCALAPPDATA%\Programs\Murmel` (nur für deinen Benutzer).
+
+- **Updates:** einfach die neuere `Murmel-Setup.exe` ausführen. Einstellungen, Verlauf, Wörterbuch und Textbausteine bleiben erhalten.
+- **Deinstallation:** Windows-Einstellungen → Apps → Murmel. Dabei wirst du gefragt, ob auch Einstellungen und Verlauf gelöscht werden sollen.
+- **Spracherkennung** läuft in der Setup-Version auf der CPU (Modell `small`). Für NVIDIA-GPU-Beschleunigung (`large-v3-turbo`, Live-Vorschau) die Skript-Installation nutzen: 64-Bit-Python 3.12 von [python.org](https://www.python.org/downloads/) installieren, den Quellcode des Releases herunterladen und `install.bat` ausführen.
+- **Codesignatur:** Releases werden erst signiert, wenn ein Code-Signing-Zertifikat eingerichtet ist (siehe [docs/WINDOWS-SIGNING.md](docs/WINDOWS-SIGNING.md)); die Release-Notizen sagen, ob ein Setup signiert ist. Unsignierte Versionen blockiert die Intelligente App-Steuerung (Smart App Control).
+
+Autostart lässt sich in den Einstellungen einschalten.
 
 ### macOS
 
@@ -74,7 +81,7 @@ Murmel hat zwei voneinander unabhängige Spracheinstellungen:
 - **Sprache der Oberfläche** (Einstellungen → Allgemein): **Automatisch**, **Deutsch** oder **English**. Automatisch folgt der Systemsprache – Deutsch für `de`, `de_DE`, `de_AT`, `de_CH` und andere deutsche Locales, Englisch für `en`, `en_US`, `en_GB` usw. und Englisch bei unbekannter, nicht unterstützter oder fehlender Locale. Unter Linux zählt die wirksame Locale aus `LC_ALL`, `LC_MESSAGES` oder `LANG` (eine `LANGUAGE`-Liste wird berücksichtigt), unter Windows und macOS die von Qt gemeldete Systemlocale. Die Wahl wird als `ui_language` gespeichert und bleibt nach einem Neustart erhalten. Eine Änderung wirkt sofort: Fenster und Tray-Menü werden neu aufgebaut.
 - **Diktiersprache** (Einstellungen → Diktieren sowie das Tray-Menü): Auto (DE/EN), Deutsch oder Englisch für die Spracherkennung. Sie wird wie bisher als `language` gespeichert.
 
-Eine Änderung der Oberflächensprache verändert nie Erkennung, Transkripte, gespeicherte Aufnahmen oder den Verlauf. Für die Oberfläche gibt es keinen Netzwerkzugriff und keinen Übersetzungsdienst. Die Installer folgen unter Linux und macOS der Systemsprache; `install.bat` gibt seine Meldungen in beiden Sprachen aus.
+Eine Änderung der Oberflächensprache verändert nie Erkennung, Transkripte, gespeicherte Aufnahmen oder den Verlauf. Für die Oberfläche gibt es keinen Netzwerkzugriff und keinen Übersetzungsdienst. Die Installer folgen der Systemsprache; `install.bat` gibt seine Meldungen in beiden Sprachen aus.
 
 ## Konfiguration und Daten
 
@@ -114,7 +121,8 @@ Sichtbare Texte werden auf Deutsch in `_("…")` (bzw. `N_("…")` für Tabellen
 
 ## Deinstallation
 
-- **Windows:** Startmenü-Verknüpfung `Murmel`, den entpackten Ordner und `%APPDATA%\Murmel` löschen.
+- **Windows (Setup):** Einstellungen → Apps → Murmel → Deinstallieren. Heruntergeladene Sprachmodelle liegen in `%USERPROFILE%\.cache\huggingface` und können dort gelöscht werden.
+- **Windows (`install.bat`):** Startmenü-Verknüpfung `Murmel`, den entpackten Ordner und `%APPDATA%\Murmel` löschen.
 - **macOS:** `~/Applications/Murmel.app`, den entpackten Ordner und `~/Library/Application Support/Murmel` löschen; Murmel aus den Bedienungshilfen entfernen.
 - **Linux:** `~/.local/share/applications/murmel.desktop`, den entpackten Ordner und `~/.config/murmel` löschen und die Eingaberechte entfernen mit
   `sudo rm /etc/udev/rules.d/70-murmel.rules /etc/modules-load.d/murmel-uinput.conf && sudo udevadm control --reload-rules`.

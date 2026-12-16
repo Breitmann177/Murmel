@@ -130,9 +130,11 @@ def set_autostart(on: bool) -> bool:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
             if on:
                 exe = sys.executable
+                # Installed version: Murmel.exe already has no console. Script installation
+                # (install.bat): python.exe -> pythonw.exe, so no console window opens.
                 pyw = os.path.join(os.path.dirname(exe), "pythonw.exe")
-                if os.path.exists(pyw):
-                    exe = pyw                      # ohne Konsolenfenster
+                if os.path.basename(exe).lower() == "python.exe" and os.path.exists(pyw):
+                    exe = pyw
                 main = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.pyw")
                 winreg.SetValueEx(k, "Murmel", 0, winreg.REG_SZ, f'"{exe}" "{main}"')
             else:

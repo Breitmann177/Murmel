@@ -12,3 +12,4 @@ __pycache__/
 *.pem
 *.key
 dist/
+packaging/windows/cache/
