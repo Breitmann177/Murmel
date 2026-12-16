@@ -108,6 +108,12 @@ def install_packages():
     for name in os.listdir(pyside):
         if name.lower().endswith(".exe"):
             os.remove(os.path.join(pyside, name))
+    # PortAudio for 32-bit and ARM Windows: never loaded by this x64 build
+    pa = os.path.join(site, "_sounddevice_data", "portaudio-binaries")
+    if os.path.isdir(pa):
+        for name in os.listdir(pa):
+            if "32bit" in name or "arm64" in name:
+                os.remove(os.path.join(pa, name))
 
 
 def install_app():
