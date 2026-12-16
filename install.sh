@@ -41,7 +41,15 @@ if [[ -z "$UV" ]]; then
     else
         curl -LsSf https://astral.sh/uv/install.sh | sh
     fi
-    UV="$HOME/.local/bin/uv"
+    # pipx puts uv into its PIPX_BIN_DIR, which is not always ~/.local/bin
+    UV="$(command -v uv || true)"
+    for c in "$HOME/.local/bin/uv" "$(pipx environment --value PIPX_BIN_DIR 2>/dev/null || true)/uv"; do
+        if [[ -z "$UV" && -x "$c" ]]; then UV="$c"; fi
+    done
+    if [[ -z "$UV" ]]; then
+        warn "$(t "uv wurde installiert, aber nicht gefunden." "uv was installed but cannot be found.")"
+        exit 1
+    fi
 fi
 
 green "$(t "Python-Umgebung anlegen (.venv, Python 3.13)" "Creating the Python environment (.venv, Python 3.13)")"
