@@ -661,7 +661,10 @@ class Controller(QObject):
         d = self.cfg.get("rec_dir") or ""
         if d:
             return Path(d)
-        return Path.home() / "Documents" / "Murmel"
+        # the real documents folder: "Dokumente" on German Linux, OneDrive-redirected on Windows
+        from PySide6.QtCore import QStandardPaths
+        docs = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        return Path(docs or Path.home() / "Documents") / "Murmel"
 
     def _new_lecture_path(self):
         from datetime import datetime
