@@ -77,7 +77,7 @@ jobs:
         run: |
           $env:QT_QPA_PLATFORM = 'offscreen'
           $code = "import sys, unittest; sys.path.insert(0, r'$PWD'); " +
-                  "r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover(r'$PWD\tests', top_level_dir=r'$PWD')); " +
+                  "r = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover(r'$PWD\tests')); " +
                   "sys.exit(not r.wasSuccessful())"
           & dist\Murmel\python.exe -c $code
           if ($LASTEXITCODE) { exit 1 }
