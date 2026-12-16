@@ -26,11 +26,13 @@ $p = Start-Process $Setup -PassThru -ArgumentList '/LANG=de', "/DIR=`"$dir`""
 Start-Sleep -Seconds 6; Focus; Shot '1-ordner'
 $shell.SendKeys('{ENTER}')                       # "Installieren"
 Start-Sleep -Milliseconds 1500; Shot '2-fortschritt'
-for ($i = 0; $i -lt 120 -and -not (Test-Path "$dir\unins000.exe"); $i++) { Start-Sleep -Seconds 1 }
-Start-Sleep -Seconds 4; Focus; Shot '3-fertig'
-$shell.SendKeys(' ')                             # uncheck "Murmel starten"
-$shell.SendKeys('{ENTER}')                       # "Fertigstellen"
+for ($i = 0; $i -lt 180 -and -not (Test-Path "$dir\unins000.dat"); $i++) { Start-Sleep -Seconds 1 }
+Start-Sleep -Seconds 25; Focus; Shot '3-fertig'  # unins000.dat is written near the end; give it time
+$shell.SendKeys('{ENTER}')                       # "Fertigstellen" (starts Murmel)
 $p.WaitForExit(30000) | Out-Null
+Start-Sleep -Seconds 8; Shot '3b-murmel-gestartet'
+Get-Process -Name Murmel -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
 
 # Uninstall interactively to see the question about user data
 New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Murmel') | Out-Null

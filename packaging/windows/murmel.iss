@@ -136,6 +136,14 @@ begin
   NoteLabel.Caption := CustomMessage('FirstStartNote');
 end;
 
+{ The ready page is skipped, so the folder page starts the installation:
+  its button must say "Install", not "Next". }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpSelectDir then
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
+end;
+
 procedure RegisterPreviousData(PreviousDataKey: Integer);
 var
   V: String;

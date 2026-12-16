@@ -90,6 +90,7 @@ $marker = @{ name = 'CI-Test'; onboarded = $true; ui_language = 'en'; ci_marker 
 Set-Content -Encoding UTF8 $settings $marker
 Set-Content -Encoding UTF8 (Join-Path $data 'murmel.db') 'not a real database - only checks it survives'
 $hashBefore = (Get-FileHash $settings).Hash, (Get-FileHash (Join-Path $data 'murmel.db')).Hash -join ','
+if (-not (Test-Path $runKey)) { New-Item $runKey -Force | Out-Null }   # fresh profiles lack it
 New-ItemProperty $runKey -Name Murmel -Value "`"$dir\Murmel.exe`" `"$dir\app\main.pyw`"" -Force | Out-Null
 Set-Content "$dir\app\stale_module_from_old_version.py" 'raise SystemExit'
 Install 'update'
