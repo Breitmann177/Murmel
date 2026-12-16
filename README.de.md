@@ -81,7 +81,7 @@ Murmel hat zwei voneinander unabhängige Spracheinstellungen:
 - **Sprache der Oberfläche** (Einstellungen → Allgemein): **Automatisch**, **Deutsch** oder **English**. Automatisch folgt der Systemsprache – Deutsch für `de`, `de_DE`, `de_AT`, `de_CH` und andere deutsche Locales, Englisch für `en`, `en_US`, `en_GB` usw. und Englisch bei unbekannter, nicht unterstützter oder fehlender Locale. Unter Linux zählt die wirksame Locale aus `LC_ALL`, `LC_MESSAGES` oder `LANG` (eine `LANGUAGE`-Liste wird berücksichtigt), unter Windows und macOS die von Qt gemeldete Systemlocale. Die Wahl wird als `ui_language` gespeichert und bleibt nach einem Neustart erhalten. Eine Änderung wirkt sofort: Fenster und Tray-Menü werden neu aufgebaut.
 - **Diktiersprache** (Einstellungen → Diktieren sowie das Tray-Menü): Auto (DE/EN), Deutsch oder Englisch für die Spracherkennung. Sie wird wie bisher als `language` gespeichert.
 
-Eine Änderung der Oberflächensprache verändert nie Erkennung, Transkripte, gespeicherte Aufnahmen oder den Verlauf. Für die Oberfläche gibt es keinen Netzwerkzugriff und keinen Übersetzungsdienst. Die Installer folgen der Systemsprache; `install.bat` gibt seine Meldungen in beiden Sprachen aus.
+Eine Änderung der Oberflächensprache verändert nie Erkennung, Transkripte, gespeicherte Aufnahmen oder den Verlauf. Für die Oberfläche gibt es keinen Netzwerkzugriff und keinen Übersetzungsdienst. Die Installer folgen der Systemsprache: `Murmel-Setup.exe` und `install.bat` der Windows-Anzeigesprache, `install-mac.sh` (samt Mikrofon-Abfrage) und `install.sh` der Systemlocale – Deutsch bei Deutsch, sonst Englisch. Gespeicherte Aufnahmen heißen je nach Oberflächensprache `… Aufnahme.txt` oder `… Recording.txt`.
 
 ## Konfiguration und Daten
 

@@ -81,7 +81,7 @@ Murmel has two independent language settings:
 - **Interface language** (Settings → General): **Automatic**, **Deutsch** or **English**. Automatic follows the system language – German for `de`, `de_DE`, `de_AT`, `de_CH` and other German locales, English for `en`, `en_US`, `en_GB` and so on, and English for unknown, unsupported or missing locales. On Linux the effective locale comes from `LC_ALL`, `LC_MESSAGES` or `LANG` (a `LANGUAGE` list is respected); on Windows and macOS from the system locale reported by Qt. The choice is saved as `ui_language` and survives restarts. A change applies immediately: the window and the tray menu are rebuilt.
 - **Dictation language** (Settings → Dictation, and the tray menu): Auto (DE/EN), German or English for speech recognition. It is saved as `language`, as before.
 
-Changing the interface language never changes recognition, transcripts, saved recordings or the history. No network access or translation service is used for the interface. The installers follow the system language; `install.bat` prints its messages in both languages.
+Changing the interface language never changes recognition, transcripts, saved recordings or the history. No network access or translation service is used for the interface. The installers follow the system language: `Murmel-Setup.exe` and `install.bat` the Windows display language, `install-mac.sh` (including the microphone prompt) and `install.sh` the system locale – German for German, English otherwise. Saved recordings are named after the interface language (`… Aufnahme.txt` / `… Recording.txt`).
 
 ## Configuration and data
 
