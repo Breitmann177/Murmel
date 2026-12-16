@@ -168,7 +168,8 @@ class PlatformTexts(unittest.TestCase):
     def test_key_names_and_labels_follow_the_language(self):
         import osapi
         i18n.set_language("de")
-        self.assertIn("Strg", osapi.combo_text(["ctrl", "win"]))
+        # macOS keyboards say "ctrl" in German too; Windows and Linux use "Strg"
+        self.assertIn("Ctrl" if sys.platform == "darwin" else "Strg", osapi.combo_text(["ctrl", "win"]))
         german = osapi.system_default_mic()
         i18n.set_language("en")
         self.assertIn("Ctrl", osapi.combo_text(["ctrl", "win"]))

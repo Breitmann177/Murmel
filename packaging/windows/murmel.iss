@@ -41,9 +41,10 @@ WizardSizePercent=100
 WizardSmallImageFile={#Dist}\wizard\small-55.bmp,{#Dist}\wizard\small-69.bmp,{#Dist}\wizard\small-83.bmp,{#Dist}\wizard\small-110.bmp
 WizardImageFile={#Dist}\wizard\large-164.bmp,{#Dist}\wizard\large-205.bmp,{#Dist}\wizard\large-246.bmp,{#Dist}\wizard\large-328.bmp
 ShowLanguageDialog=auto
-Compression=lzma2/ultra64
+Compression=lzma2/max
 SolidCompression=yes
-LZMANumBlockThreads=4
+; compress in a separate process: the compiler itself stays small (ultra64 ran out of memory)
+LZMAUseSeparateProcess=yes
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll,*.pyd
 RestartApplications=no

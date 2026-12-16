@@ -100,6 +100,14 @@ def install_packages():
                 dirnames.remove(d)
     scripts = os.path.join(TARGET, "Scripts")
     shutil.rmtree(scripts, ignore_errors=True)
+    # Qt developer files Murmel never uses: Designer/Linguist/uic & co., C++ headers and code
+    # generator data, QML modules (Murmel uses Qt Widgets only). Saves well over 100 MB.
+    pyside = os.path.join(site, "PySide6")
+    for d in ("typesystems", "include", "glue", "doc", "examples", "qml", "scripts", "metatypes"):
+        shutil.rmtree(os.path.join(pyside, d), ignore_errors=True)
+    for name in os.listdir(pyside):
+        if name.lower().endswith(".exe"):
+            os.remove(os.path.join(pyside, name))
 
 
 def install_app():
