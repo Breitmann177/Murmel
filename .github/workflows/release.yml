@@ -103,7 +103,7 @@ jobs:
           bash install-mac.sh
           test -x ~/Applications/Murmel.app/Contents/MacOS/Murmel
           test -f ~/Applications/Murmel.app/Contents/Resources/murmel.icns
-          plutil -lint ~/Applications/Murmel.app/Contents/Info.plist
+          plutil -lint ~/Applications/Murmel.app/Contents/Info.plist && plutil -extract CFBundleShortVersionString raw ~/Applications/Murmel.app/Contents/Info.plist
           sleep 15; pgrep -fl main.pyw || echo "(app not running on the headless runner)"
       - name: Windows – install.bat
         if: runner.os == 'Windows'

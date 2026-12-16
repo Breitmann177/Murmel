@@ -54,6 +54,10 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </dict></plist>
 EOF
 
+if [[ -f VERSION ]]; then
+    plutil -replace CFBundleShortVersionString -string "$(tr -d '[:space:]' < VERSION)" "$APP/Contents/Info.plist" || true
+fi
+
 # Symbol aus dem Ring-Logo erzeugen (.icns)
 ICONSET="$(mktemp -d)/murmel.iconset"
 mkdir -p "$ICONSET"
