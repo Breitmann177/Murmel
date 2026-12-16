@@ -661,9 +661,6 @@ class Controller(QObject):
         d = self.cfg.get("rec_dir") or ""
         if d:
             return Path(d)
-        for desk in (Path.home() / "Desktop", Path.home() / "OneDrive" / "Desktop"):
-            if (desk / "1. Semester").exists():
-                return desk / "1. Semester"
         return Path.home() / "Documents" / "Murmel"
 
     def _new_lecture_path(self):
