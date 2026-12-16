@@ -137,6 +137,8 @@ def _bmp24(path, w, h, pixels):
 
 def _logo_on_white(w, h, logo_px, top=None):
     sys.path.insert(0, ROOT)
+    # numpy comes from the freshly built bundle (same Python version), not from the build Python
+    sys.path.insert(1, os.path.join(TARGET, "Lib", "site-packages"))
     import logo  # noqa: PLC0415 – the official Murmel logo, drawn as vector graphics
     rgba = logo.render_icon(logo_px)
     x0 = (w - logo_px) // 2
