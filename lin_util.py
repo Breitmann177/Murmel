@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from i18n import _
+
 log = logging.getLogger("murmel.linux")
 
 try:
@@ -145,7 +147,7 @@ def prevent_sleep(on: bool) -> None:
     if on and _inhibit is None and shutil.which("systemd-inhibit"):
         try:
             _inhibit = subprocess.Popen(
-                ["systemd-inhibit", "--what=sleep", "--who=Murmel", "--why=Aufnahme läuft",
+                ["systemd-inhibit", "--what=sleep", "--who=Murmel", "--why=" + _("Aufnahme läuft"),
                  "--mode=block", "sleep", "infinity"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:

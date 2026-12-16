@@ -7,7 +7,12 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 green() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 # Messages follow the system language: German for de*, English otherwise.
-case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) MURMEL_DE=1 ;; *) MURMEL_DE=0 ;; esac
+MURMEL_LOCALE="${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}"
+if [[ -z "$MURMEL_LOCALE" || "$MURMEL_LOCALE" == C* || "$MURMEL_LOCALE" == POSIX* ]]; then
+    # Terminal without locale variables: use the first macOS system language
+    MURMEL_LOCALE="$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-zA-Z_-]//gp')"
+fi
+case "$MURMEL_LOCALE" in de*) MURMEL_DE=1 ;; *) MURMEL_DE=0 ;; esac
 t() { if [[ $MURMEL_DE == 1 ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 warn()  { printf '\033[1;33m!! \033[0m %s\n' "$*"; }
 
@@ -49,9 +54,19 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSUIElement</key><true/>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Murmel hört nur zu, während du die Tastenkombination hältst oder eine Aufnahme startest. Alles bleibt auf diesem Mac.</string>
+  <string>Murmel only listens while you hold the shortcut or start a recording. Everything stays on this Mac.</string>
 </dict></plist>
+EOF
+# macOS shows the microphone question in the system language: German text from de.lproj
+mkdir -p "$APP/Contents/Resources/de.lproj" "$APP/Contents/Resources/en.lproj"
+cat > "$APP/Contents/Resources/de.lproj/InfoPlist.strings" <<'EOF'
+"NSMicrophoneUsageDescription" = "Murmel hört nur zu, während du die Tastenkombination hältst oder eine Aufnahme startest. Alles bleibt auf diesem Mac.";
+EOF
+cat > "$APP/Contents/Resources/en.lproj/InfoPlist.strings" <<'EOF'
+"NSMicrophoneUsageDescription" = "Murmel only listens while you hold the shortcut or start a recording. Everything stays on this Mac.";
 EOF
 
 if [[ -f VERSION ]]; then
@@ -75,6 +90,7 @@ PY
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/murmel.icns" || warn "$(t "Symbol konnte nicht erzeugt werden" "The icon could not be created")"
 
 green "$(t "Fertig! Murmel startet jetzt." "Done! Murmel starts now.")"
+if [[ $MURMEL_DE == 1 ]]; then
 cat <<'TXT'
 
   Zwei Erlaubnisse braucht Murmel (einmalig):
@@ -88,5 +104,20 @@ cat <<'TXT'
   Laptop-Ton (z. B. Zoom-Vorlesung) aufnehmen: kostenloses "BlackHole 2ch" installieren.
 
 TXT
+else
+cat <<'TXT'
+
+  Murmel needs two permissions (once):
+
+  1. MICROPHONE – macOS asks by itself at the first dictation. Click "Allow".
+  2. ACCESSIBILITY – for the shortcut (hold Ctrl + Cmd) and for pasting:
+     System Settings → Privacy & Security → Accessibility → turn on "Murmel".
+     (The window opens automatically in a moment.) Then restart Murmel once.
+
+  You will find Murmel in Applications (~/Applications) and in the menu bar.
+  To record system audio (e.g. a Zoom lecture), install the free "BlackHole 2ch".
+
+TXT
+fi
 open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" || true
 open "$APP"

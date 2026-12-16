@@ -22,6 +22,15 @@ function Shot($name) {
 function Focus { for ($i = 0; $i -lt 10; $i++) { if ($shell.AppActivate('Murmel')) { return }; Start-Sleep -Milliseconds 500 } }
 
 $dir = Join-Path $env:LOCALAPPDATA 'Programs\Murmel-UI-Test'
+
+# Language follows Windows: no /LANG -> must open in the display language without asking
+Write-Host "Windows display language: $((Get-UICulture).Name)"
+$p = Start-Process $Setup -PassThru -ArgumentList "/DIR=`"$dir`""
+Start-Sleep -Seconds 6; Focus; Shot '0-sprache-automatisch'
+$p.Kill(); $p.WaitForExit(10000) | Out-Null
+Get-Process -Name 'Murmel-Setup*', '*.tmp' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\is-*' } | Stop-Process -Force
+Start-Sleep -Seconds 2
+
 $p = Start-Process $Setup -PassThru -ArgumentList '/LANG=de', "/DIR=`"$dir`""
 Start-Sleep -Seconds 6; Focus; Shot '1-ordner'
 $shell.SendKeys('{ENTER}')                       # "Installieren"

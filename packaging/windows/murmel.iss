@@ -40,7 +40,10 @@ WizardStyle=modern
 WizardSizePercent=100
 WizardSmallImageFile={#Dist}\wizard\small-55.bmp,{#Dist}\wizard\small-69.bmp,{#Dist}\wizard\small-83.bmp,{#Dist}\wizard\small-110.bmp
 WizardImageFile={#Dist}\wizard\large-164.bmp,{#Dist}\wizard\large-205.bmp,{#Dist}\wizard\large-246.bmp,{#Dist}\wizard\large-328.bmp
-ShowLanguageDialog=auto
+; Language follows the Windows display language, no question asked:
+; German Windows -> German, everything else -> English (first entry in [Languages]).
+ShowLanguageDialog=no
+LanguageDetectionMethod=uilanguage
 Compression=lzma2/max
 SolidCompression=yes
 ; compress in a separate process: the compiler itself stays small (ultra64 ran out of memory)
@@ -60,8 +63,8 @@ SignedUninstaller=yes
 #endif
 
 [Languages]
-Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [CustomMessages]
 de.DesktopIcon=Desktop-Verknüpfung erstellen

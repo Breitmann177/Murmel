@@ -673,7 +673,7 @@ class Controller(QObject):
             d.mkdir(parents=True, exist_ok=True)
         except Exception:  # noqa: BLE001
             return None
-        return d / f"{datetime.now():%Y-%m-%d %H-%M} Aufnahme.txt"
+        return d / f"{datetime.now():%Y-%m-%d %H-%M} {_('Aufnahme')}.txt"   # "Recording" in English
 
     @staticmethod
     def _write_lecture(path, parts, lang):

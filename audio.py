@@ -94,7 +94,8 @@ class Loopback:
                 dev = i
                 break
         if dev is None:
-            raise RuntimeError("Kein Gerät für Laptop-Ton gefunden (macOS: BlackHole installieren)")
+            from i18n import _
+            raise RuntimeError(_("Kein Gerät für Laptop-Ton gefunden (macOS: BlackHole installieren)"))
         info = sd.query_devices(dev, "input")
         ch = min(2, int(info["max_input_channels"]))
         rs = Resampler(int(info["default_samplerate"]))

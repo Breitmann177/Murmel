@@ -309,4 +309,8 @@ EN = {
     "Läuft auf dem Prozessor (~2 s pro Diktat). Mit der Grafikkarte wird's deutlich schneller.":
         "Running on the processor (~2 s per dictation). It is much faster with the graphics card.",
     "Wird geladen … beim allerersten Mal auch heruntergeladen.": "Loading … downloaded as well the very first time.",
+    "Kein Gerät für Laptop-Ton gefunden (macOS: BlackHole installieren)":
+        "No device for system audio found (macOS: install BlackHole)",
+    "Murmel ist abgestürzt.": "Murmel has crashed.",
+    "Aufnahme läuft": "Recording in progress",
 }
