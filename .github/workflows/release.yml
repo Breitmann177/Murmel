@@ -47,8 +47,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python main.pyw --selftest selftest.json; rc=$?
-          cat selftest.json; exit $rc
+          rc=0; python main.pyw --selftest selftest.json || rc=$?
+          cat selftest.json || true; exit $rc
       - name: Installer scripts are valid shell
         run: bash -n install.sh && bash -n install-mac.sh
 

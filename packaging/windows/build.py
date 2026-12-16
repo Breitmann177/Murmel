@@ -170,7 +170,7 @@ def wizard_images():
 def main():
     if sys.platform != "win32":
         sys.exit("build.py must run on Windows (it installs the Windows wheels).")
-    if sys.maxsize < 2**63:
+    if sys.maxsize <= 2**32:
         sys.exit("64-bit Python required.")
     shutil.rmtree(TARGET, ignore_errors=True)
     os.makedirs(TARGET)
