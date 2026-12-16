@@ -81,8 +81,9 @@ def main():
         logging.exception("Absturz")
         try:                                    # crash message in the interface language
             import i18n
+            from i18n import _
             i18n.set_language(config.load().get("ui_language", "auto"))
-            title = i18n._("Murmel ist abgestürzt.")
+            title = _("Murmel ist abgestürzt.")
         except Exception:  # noqa: BLE001
             title = "Murmel ist abgestürzt. / Murmel has crashed."
         _crash_box(f"{title}\n{config.LOG_PATH}\n\n{traceback.format_exc()[-600:]}")

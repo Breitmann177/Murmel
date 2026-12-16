@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 import i18n  # noqa: E402
 
-SOURCES = sorted(list(ROOT.glob("*.py")) + list(ROOT.glob("ui/*.py")))
+SOURCES = sorted(list(ROOT.glob("*.py")) + list(ROOT.glob("*.pyw")) + list(ROOT.glob("ui/*.py")))
 
 
 def literal_calls(path, names=("_", "N_")):
