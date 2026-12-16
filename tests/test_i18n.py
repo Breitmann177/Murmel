@@ -110,7 +110,9 @@ class Catalog(unittest.TestCase):
 
 class Settings(unittest.TestCase):
     def _config(self, tmp):
-        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp}):
+        # Redirect the data folder on every platform (Linux: XDG_CONFIG_HOME, Windows: APPDATA,
+        # macOS: home) – otherwise the tests would write into the user's real Murmel settings.
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": tmp, "APPDATA": tmp, "HOME": tmp}):
             import config
             return importlib.reload(config)
 
